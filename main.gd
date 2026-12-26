@@ -12,6 +12,7 @@ var ripples: Array = []
 var train: Node3D
 var train_t := 0.0
 var rng := RandomNumberGenerator.new()
+var fps_label: Label
 
 func mat(c: Color, emission := 0.0, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -586,6 +587,11 @@ func _build_ui() -> void:
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.position = Vector2(-185, -42)
 	layer.add_child(hint)
+	fps_label = Label.new()
+	fps_label.add_theme_font_size_override("font_size", 16)
+	fps_label.position = Vector2(18, 14)
+	fps_label.modulate = Color(1, 0.95, 0.88, 0.9)
+	layer.add_child(fps_label)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -640,6 +646,7 @@ func _physics_process(delta: float) -> void:
 	for child in get_children():
 		if child.name == "crossing_lamp":
 			(child as MeshInstance3D).visible = blink if child.position.x < -4.2 else not blink
+	fps_label.text = "FPS %d" % Engine.get_frames_per_second()
 	# 涟漪扩散
 	var t := Time.get_ticks_msec() / 1000.0
 	for rp in ripples:
