@@ -136,24 +136,44 @@ func _build_world() -> void:
 	_build_audio()
 
 func _build_clouds() -> void:
-	# 雨后云层：压扁的粉紫云团，边缘透晚霞
-	for i in range(46):
-		var c := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = rng.randf_range(6, 16)
-		sm.height = sm.radius * 2
-		var warm := rng.randf()
-		var col := Color(0.96, 0.52 + warm * 0.16, 0.46, 0.82).lerp(Color(0.36, 0.31, 0.50, 0.82), rng.randf() * 0.8)
-		var m := mat(col, 0.35)
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sm.material = m
-		c.mesh = sm
-		var ang := rng.randf_range(-1.25, 1.25)
-		var dist := rng.randf_range(95, 165)
-		c.position = Vector3(sin(ang) * dist, rng.randf_range(30, 62), -cos(ang) * dist)
-		c.scale = Vector3(rng.randf_range(1.8, 3.4), rng.randf_range(0.07, 0.14), 1.0)
-		add_child(c)
+	# 雨后云层：多球团簇，顶面染粉、底部紫灰，有厚度感
+	for i in range(30):
+		var ang := rng.randf_range(-1.35, 1.35)
+		var dist := rng.randf_range(100, 175)
+		var center := Vector3(sin(ang) * dist, rng.randf_range(30, 58), -cos(ang) * dist)
+		var puffs := rng.randi_range(5, 9)
+		var base_r := rng.randf_range(5.0, 10.0)
+		for k in range(puffs):
+			var c := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = base_r * rng.randf_range(0.45, 1.0)
+			sm.height = sm.radius * 2
+			sm.radial_segments = 18
+			sm.rings = 12
+			var lift := rng.randf_range(-0.35, 1.0)
+			var col := Color(0.38, 0.32, 0.50, 0.88).lerp(Color(1.0, 0.60, 0.47, 0.92), clampf(0.35 + lift * 0.6, 0.0, 1.0))
+			var m := mat(col, 0.22)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 1.0
+			sm.material = m
+			c.mesh = sm
+			c.position = center + Vector3(rng.randf_range(-1, 1) * base_r * 1.7, lift * base_r * 0.42, rng.randf_range(-1, 1) * base_r * 0.7)
+			c.scale = Vector3(rng.randf_range(1.15, 1.7), rng.randf_range(0.55, 0.85), 1.0)
+			add_child(c)
+		# 云底暗面
+		var under := MeshInstance3D.new()
+		var um := SphereMesh.new()
+		um.radius = base_r * 1.15
+		um.height = um.radius * 2
+		um.radial_segments = 18
+		um.rings = 10
+		var umat := mat(Color(0.30, 0.26, 0.42, 0.75), 0.08)
+		umat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		um.material = umat
+		under.mesh = um
+		under.position = center + Vector3(0, -base_r * 0.34, 0)
+		under.scale = Vector3(2.1, 0.30, 1.0)
+		add_child(under)
 
 func _house(at: Vector3, w: float, h: float, d: float, wall_c: Color, flip: float) -> void:
 	var t := Node3D.new()
@@ -563,7 +583,7 @@ func _label3d(parent: Node3D, text: String, pos: Vector3, size: int, col: Color)
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size
-	l.pixel_size = 0.008
+	l.pixel_size = 0.0042
 	l.modulate = col
 	l.outline_size = 6
 	l.outline_modulate = Color(0.08, 0.07, 0.09)
@@ -586,9 +606,11 @@ func _build_station() -> void:
 		box(t, Vector3(-0.55, 0.95, z), Vector3(0.55, 0.1, 2.6), Color(0.42, 0.28, 0.16))
 		box(t, Vector3(-0.85, 1.3, z), Vector3(0.09, 0.7, 2.6), Color(0.42, 0.28, 0.16))
 	box(t, Vector3(-1.05, 1.75, -1.2), Vector3(0.08, 1.5, 1.1), Color(0.92, 0.90, 0.84), 0.35)
-	_label3d(t, "夕凪駅", Vector3(0.4, 2.9, 8.6), 96, Color(0.96, 0.94, 0.90))
-	box(t, Vector3(0.4, 2.9, 8.45), Vector3(0.1, 0.85, 2.6), Color(0.14, 0.30, 0.46), 0.4)
-	_label3d(t, "ゆうなぎ", Vector3(0.4, 2.35, 8.6), 52, Color(0.85, 0.88, 0.92))
+	box(t, Vector3(0.55, 2.75, 8.6), Vector3(0.12, 1.35, 3.4), Color(0.13, 0.29, 0.45), 0.35)
+	box(t, Vector3(0.55, 1.55, 7.3), Vector3(0.14, 1.5, 0.14), Color(0.30, 0.32, 0.35))
+	box(t, Vector3(0.55, 1.55, 9.9), Vector3(0.14, 1.5, 0.14), Color(0.30, 0.32, 0.35))
+	_label3d(t, "夕凪駅", Vector3(0.68, 2.98, 8.6), 72, Color(0.97, 0.95, 0.91))
+	_label3d(t, "ゆうなぎ", Vector3(0.68, 2.42, 8.6), 40, Color(0.82, 0.87, 0.93))
 
 func _build_shrine() -> void:
 	# 海边小神社：鸟居、石灯笼、绘马
