@@ -31,4 +31,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd build && zip -r ../SunsetSnow-Windows.zip . && cd ..
-          gh release create v0.2 SunsetSnow-Windows.zip --title "晚霞 · 雨后 v0.2" --notes "第一人称雨后晚霞散步。下载 SunsetSnow-Windows.zip，解压双击 exe。WASD 移动，鼠标转视角，Shift 跑。" || gh release upload v0.2 SunsetSnow-Windows.zip --clobber
+          gh release create v1.0 SunsetSnow-Windows.zip --title "晚霞 · 海岸小镇 v1.0" --notes "第一版：日本海岸小镇。海、沙滩、铁道列车、沿海路、几座小房子、丛林和山。下载 SunsetSnow-Windows.zip，解压双击 exe。WASD 移动，鼠标转视角，Shift 跑，左上角显示帧率。" || gh release upload v1.0 SunsetSnow-Windows.zip --clobber
