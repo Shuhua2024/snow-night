@@ -38,7 +38,7 @@ func tex(name: String) -> ImageTexture:
 		return tex_cache[name]
 	var b64 := ""
 	for i in range(8):
-		var path := "res://assets/tex_b64/%s.%02d" % [name, i]
+		var path := "res://assets/tex_b64/%s.%02d.txt" % [name, i]
 		if not FileAccess.file_exists(path):
 			break
 		b64 += FileAccess.open(path, FileAccess.READ).get_as_text()
