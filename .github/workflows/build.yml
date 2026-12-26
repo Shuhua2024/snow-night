@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   export:
     runs-on: ubuntu-latest
@@ -23,3 +26,9 @@ jobs:
         with:
           name: SnowNight-Windows-exe
           path: build/
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build && zip -r ../SunsetSnow-Windows.zip . && cd ..
+          gh release create v0.2 SunsetSnow-Windows.zip --title "晚霞 · 雨后 v0.2" --notes "第一人称雨后晚霞散步。下载 SunsetSnow-Windows.zip，解压双击 exe。WASD 移动，鼠标转视角，Shift 跑。" || gh release upload v0.2 SunsetSnow-Windows.zip --clobber
