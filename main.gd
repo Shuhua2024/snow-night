@@ -75,7 +75,29 @@ func _build_world() -> void:
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.88, 0.55, 0.46)
 	e.fog_density = 0.006
-	e.volumetric_fog_enabled = false
+	# Forward+ 高级光照：屏幕空间反射/环境光遮蔽/间接光/体积雾
+	e.ssr_enabled = true
+	e.ssr_max_steps = 64
+	e.ssr_fade_in = 0.15
+	e.ssr_fade_out = 2.0
+	e.ssao_enabled = true
+	e.ssao_radius = 1.2
+	e.ssao_intensity = 1.4
+	e.ssil_enabled = true
+	e.ssil_radius = 4.0
+	e.ssil_intensity = 0.9
+	e.sdfgi_enabled = true
+	e.sdfgi_use_occlusion = true
+	e.sdfgi_bounce_feedback = 0.6
+	e.sdfgi_energy = 0.85
+	e.volumetric_fog_enabled = true
+	e.volumetric_fog_density = 0.012
+	e.volumetric_fog_albedo = Color(0.96, 0.62, 0.50)
+	e.volumetric_fog_emission = Color(0.30, 0.14, 0.10)
+	e.volumetric_fog_length = 140.0
+	e.adjustment_enabled = true
+	e.adjustment_saturation = 1.12
+	e.adjustment_contrast = 1.04
 	env.environment = e
 	add_child(env)
 
