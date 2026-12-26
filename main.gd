@@ -20,6 +20,7 @@ var horn_done := false
 var gull_timer := 3.0
 var bell_timer := 0.0
 var birds: Array = []
+var tex_cache := {}
 
 func mat(c: Color, emission := 0.0, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -31,6 +32,42 @@ func mat(c: Color, emission := 0.0, rough := 0.9, metal := 0.0) -> StandardMater
 		m.emission = c
 		m.emission_energy_multiplier = emission
 	return m
+
+func tex(name: String) -> ImageTexture:
+	if tex_cache.has(name):
+		return tex_cache[name]
+	var b64 := ""
+	for i in range(8):
+		var path := "res://assets/tex_b64/%s.%02d" % [name, i]
+		if not FileAccess.file_exists(path):
+			break
+		b64 += FileAccess.open(path, FileAccess.READ).get_as_text()
+	var img := Image.new()
+	img.load_jpg_from_buffer(Marshalls.base64_to_raw(b64.replace("\n", "")))
+	img.generate_mipmaps()
+	var t := ImageTexture.create_from_image(img)
+	tex_cache[name] = t
+	return t
+
+func mat_tex(name: String, tint: Color, rough := 0.85, uv_scale := 1.0, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex(name)
+	m.albedo_color = tint
+	m.roughness = rough
+	m.metallic = metal
+	m.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+func box_tex(parent: Node3D, pos: Vector3, size: Vector3, name: String, tint: Color, rough := 0.85, uv_scale := 1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = mat_tex(name, tint, rough, uv_scale)
+	mi.mesh = mesh
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
 
 func box(parent: Node3D, pos: Vector3, size: Vector3, c: Color, emission := 0.0, rough := 0.9) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -113,21 +150,21 @@ func _build_world() -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(WORLD * 2, WORLD * 2)
-	plane.material = mat(Color(0.16, 0.24, 0.18), 0, 0.55, 0.08)
+	plane.material = mat_tex("grass", Color(0.55, 0.62, 0.55), 0.6, 60.0)
 	ground.mesh = plane
 	ground.position = Vector3(28, -0.02, 0)
 	add_child(ground)
 	var beach := MeshInstance3D.new()
 	var bp := PlaneMesh.new()
 	bp.size = Vector2(26, WORLD * 2)
-	bp.material = mat(Color(0.44, 0.36, 0.34), 0, 0.34, 0.15)
+	bp.material = mat_tex("sand", Color(0.72, 0.62, 0.60), 0.38, 26.0, 0.12)
 	beach.mesh = bp
 	beach.position = Vector3(-17, 0.0, 0)
 	add_child(beach)
 	var road := MeshInstance3D.new()
 	var rp := PlaneMesh.new()
 	rp.size = Vector2(7.5, 150)
-	rp.material = mat(Color(0.17, 0.16, 0.19), 0, 0.22, 0.35)
+	rp.material = mat_tex("asphalt", Color(0.62, 0.60, 0.66), 0.24, 30.0, 0.30)
 	road.mesh = rp
 	road.position = Vector3(0, 0.03, -8)
 	add_child(road)
@@ -202,7 +239,7 @@ func _house(at: Vector3, w: float, h: float, d: float, wall_c: Color, flip: floa
 	t.position = at
 	t.rotation.y = flip + rng.randf_range(-0.035, 0.035)
 	add_child(t)
-	box(t, Vector3(0, h / 2, 0), Vector3(w, h, d), wall_c, 0, 0.55)
+	box_tex(t, Vector3(0, h / 2, 0), Vector3(w, h, d), "plaster", wall_c * 1.9, 0.6, 2.2)
 	# 一楼店面/玄关凸出（随机）
 	if rng.randf() < 0.55:
 		box(t, Vector3(rng.randf_range(-w/4, w/4), 1.35, d/2 + 0.55), Vector3(w * rng.randf_range(0.45, 0.7), 2.7, 1.1), wall_c.darkened(0.12), 0, 0.5)
@@ -211,7 +248,7 @@ func _house(at: Vector3, w: float, h: float, d: float, wall_c: Color, flip: floa
 	var roof_c: Color = [Color(0.13,0.13,0.18), Color(0.20,0.14,0.12), Color(0.12,0.16,0.16), Color(0.24,0.16,0.13)][rng.randi_range(0,3)]
 	var tilt := rng.randf_range(19, 33)
 	for side in [-1, 1]:
-		var r := box(t, Vector3(0, h + d * 0.16, side * d * 0.27), Vector3(w + rng.randf_range(0.8, 1.8), 0.2, d * 0.68), roof_c, 0, 0.26)
+		var r := box_tex(t, Vector3(0, h + d * 0.16, side * d * 0.27), Vector3(w + rng.randf_range(0.8, 1.8), 0.2, d * 0.68), "roof", roof_c * 2.6, 0.30, 3.0)
 		r.rotation_degrees.x = side * tilt
 	box(t, Vector3(0, h + d * 0.34, 0), Vector3(w + 1.0, 0.26, 0.45), roof_c.darkened(0.15), 0, 0.3)
 	# 窗：位置大小不一，有的暗着
@@ -387,7 +424,7 @@ func _build_railway() -> void:
 	var ballast := MeshInstance3D.new()
 	var bp := PlaneMesh.new()
 	bp.size = Vector2(3.6, 190)
-	bp.material = mat(Color(0.24, 0.22, 0.23), 0, 0.5, 0.1)
+	bp.material = mat_tex("ballast", Color(0.8,0.78,0.78), 0.7, 40.0)
 	ballast.mesh = bp
 	ballast.position = Vector3(-6.2, 0.045, -12)
 	add_child(ballast)
@@ -618,7 +655,7 @@ func _build_station() -> void:
 	var t := Node3D.new()
 	t.position = Vector3(-3.4, 0, 6)
 	add_child(t)
-	box(t, Vector3(0, 0.28, 0), Vector3(2.6, 0.56, 20), Color(0.42, 0.40, 0.40), 0, 0.45)
+	box_tex(t, Vector3(0, 0.28, 0), Vector3(2.6, 0.56, 20), "concrete", Color(0.85, 0.82, 0.82), 0.5, 6.0)
 	box(t, Vector3(1.18, 0.58, 0), Vector3(0.28, 0.04, 20), Color(0.92, 0.78, 0.30), 0.15, 0.5)
 	for z in [-7.0, 0.0, 7.0]:
 		box(t, Vector3(-0.9, 1.9, z), Vector3(0.16, 2.8, 0.16), Color(0.30, 0.34, 0.36))
