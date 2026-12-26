@@ -9,6 +9,8 @@ var yaw := 0.0
 var pitch := -0.06
 var bob := 0.0
 var ripples: Array = []
+var train: Node3D
+var train_t := 0.0
 var rng := RandomNumberGenerator.new()
 
 func mat(c: Color, emission := 0.0, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
@@ -77,21 +79,31 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance = 160.0
 	add_child(sun)
 
-	# 雨后湿地面：深色、低粗糙，泛晚霞反光
+	# 地面分区：草地（右）/ 沙滩（左）/ 沿海路
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(WORLD * 2, WORLD * 2)
-	plane.material = mat(Color(0.23, 0.20, 0.24), 0, 0.32, 0.25)
+	plane.material = mat(Color(0.16, 0.24, 0.18), 0, 0.55, 0.08)
 	ground.mesh = plane
+	ground.position = Vector3(28, -0.02, 0)
 	add_child(ground)
-	# 路面
+	var beach := MeshInstance3D.new()
+	var bp := PlaneMesh.new()
+	bp.size = Vector2(26, WORLD * 2)
+	bp.material = mat(Color(0.44, 0.36, 0.34), 0, 0.34, 0.15)
+	beach.mesh = bp
+	beach.position = Vector3(-17, 0.0, 0)
+	add_child(beach)
 	var road := MeshInstance3D.new()
 	var rp := PlaneMesh.new()
-	rp.size = Vector2(9, 130)
-	rp.material = mat(Color(0.16, 0.15, 0.18), 0, 0.22, 0.35)
+	rp.size = Vector2(7.5, 150)
+	rp.material = mat(Color(0.17, 0.16, 0.19), 0, 0.22, 0.35)
 	road.mesh = rp
-	road.position = Vector3(0, 0.02, -12)
+	road.position = Vector3(0, 0.03, -8)
 	add_child(road)
+	# 路面白线（虚线）
+	for i in range(26):
+		box(self, Vector3(0, 0.055, 52 - i * 5.2), Vector3(0.16, 0.012, 2.2), Color(0.85, 0.83, 0.78), 0.08, 0.4)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = WorldBoundaryShape3D.new()
@@ -99,8 +111,10 @@ func _build_world() -> void:
 	add_child(body)
 
 	_build_clouds()
+	_build_sea()
+	_build_mountains()
+	_build_railway()
 	_build_houses()
-	_build_temple(Vector3(0, 0, -62))
 	_build_forest()
 	_build_lamps()
 	_build_puddles()
@@ -171,26 +185,16 @@ func _house(at: Vector3, w: float, h: float, d: float, wall_c: Color, flip: floa
 		box(t, Vector3(rng.randf_range(-w/3, w/3), 0.42, d/2 + 0.45), Vector3(0.85, 0.65, 0.35), Color(0.62, 0.64, 0.66), 0, 0.4)
 
 func _build_houses() -> void:
-	var palette := [Color(0.46,0.40,0.36), Color(0.38,0.37,0.42), Color(0.52,0.44,0.36), Color(0.35,0.39,0.38), Color(0.50,0.42,0.40), Color(0.42,0.36,0.30)]
-	# 沿街两侧：进深、高度、间距全部随机，中间留巷口
-	for side in [-1, 1]:
-		var z := 44.0
-		while z > -50.0:
-			var w := rng.randf_range(6.0, 11.5)
-			if rng.randf() < 0.16:
-				z -= rng.randf_range(2.5, 4.5)  # 巷口/空地
-				continue
-			var h := rng.randf_range(3.4, 8.6)
-			var d := rng.randf_range(5.5, 8.5)
-			var setback := rng.randf_range(0.0, 3.2)
-			_house(Vector3(side * (10.6 + setback + d * 0.28), 0, z - w / 2), w, h, d, palette[rng.randi_range(0, palette.size() - 1)], -side * PI / 2)
-			z -= w + rng.randf_range(0.4, 2.6)
-		# 第二排：退后错开，只露屋顶和上层
-		var z2 := 48.0
-		while z2 > -54.0:
-			var w2 := rng.randf_range(7.0, 12.0)
-			_house(Vector3(side * rng.randf_range(21.0, 27.0), 0, z2 - w2 / 2), w2, rng.randf_range(5.0, 10.5), rng.randf_range(6.0, 9.0), palette[rng.randi_range(0, palette.size() - 1)].darkened(0.14), -side * PI / 2)
-			z2 -= w2 + rng.randf_range(1.0, 5.0)
+	var palette := [Color(0.46,0.40,0.36), Color(0.38,0.37,0.42), Color(0.52,0.44,0.36), Color(0.35,0.39,0.38), Color(0.50,0.42,0.40)]
+	# 几座小房子散在路右侧山脚，不排队
+	var spots := [
+		[13.5, 30.0], [16.0, 14.0], [12.5, 2.0], [18.5, -12.0],
+		[14.0, -26.0], [20.0, -38.0], [13.0, -46.0], [24.0, 24.0], [26.0, -20.0],
+	]
+	for sp in spots:
+		_house(Vector3(sp[0] + rng.randf_range(-1.5, 1.5), 0, sp[1] + rng.randf_range(-2, 2)),
+			rng.randf_range(6.0, 9.5), rng.randf_range(3.6, 6.4), rng.randf_range(5.5, 8.0),
+			palette[rng.randi_range(0, palette.size() - 1)], -PI / 2 + rng.randf_range(-0.22, 0.22))
 	_build_poles()
 	_build_vending()
 
@@ -231,7 +235,7 @@ func _wire(a: Vector3, b: Vector3) -> void:
 
 func _build_vending() -> void:
 	# 路边自动售货机，雨后亮着
-	for at in [Vector3(-7.4, 0, 18), Vector3(7.4, 0, -8), Vector3(-7.4, 0, -30)]:
+	for at in [Vector3(6.8, 0, 18), Vector3(6.8, 0, -8), Vector3(6.8, 0, -30)]:
 		var flip := 1.0 if at.x < 0 else -1.0
 		box(self, at + Vector3(0, 1.0, 0), Vector3(0.75, 2.0, 1.15), Color(0.72, 0.16, 0.14), 0, 0.35)
 		box(self, at + Vector3(flip * 0.4, 1.25, 0), Vector3(0.06, 1.25, 0.85), Color(0.85, 0.93, 1.0), 2.4)
@@ -241,6 +245,138 @@ func _build_vending() -> void:
 		l.light_energy = 0.8
 		l.omni_range = 6.0
 		add_child(l)
+
+func _build_sea() -> void:
+	var sea := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(150, 320)
+	pm.subdivide_width = 48
+	pm.subdivide_depth = 48
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode specular_schlick_ggx;
+uniform vec4 deep : source_color = vec4(0.04, 0.11, 0.24, 1.0);
+uniform vec4 sunset : source_color = vec4(1.0, 0.52, 0.32, 1.0);
+void vertex() {
+	VERTEX.y += sin(VERTEX.x * 0.22 + TIME * 0.9) * 0.14 + cos(VERTEX.z * 0.16 + TIME * 0.7) * 0.12;
+}
+void fragment() {
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	float sparkle = sin(UV.x * 420.0 + TIME * 2.2) * sin(UV.y * 380.0 - TIME * 1.7);
+	vec3 col = mix(deep.rgb, sunset.rgb, clamp(fres * 1.15 + sparkle * 0.06, 0.0, 1.0));
+	ALBEDO = col;
+	ROUGHNESS = 0.06;
+	METALLIC = 0.75;
+	SPECULAR = 1.0;
+	EMISSION = sunset.rgb * fres * 0.12;
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = shader
+	pm.material = sm
+	sea.mesh = pm
+	sea.position = Vector3(-102, 0.12, -10)
+	add_child(sea)
+	# 浪花线：靠岸的白色泡沫带，缓慢涨落（在 _physics_process 里动）
+	for i in range(3):
+		var foam := MeshInstance3D.new()
+		var fp := PlaneMesh.new()
+		fp.size = Vector2(1.6 - i * 0.35, 300)
+		var m := mat(Color(0.96, 0.90, 0.88, 0.55 - i * 0.13), 0.25, 0.3)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fp.material = m
+		foam.mesh = fp
+		foam.position = Vector3(-28.5 - i * 1.7, 0.09 + i * 0.012, -10)
+		foam.name = "foam%d" % i
+		add_child(foam)
+
+func _build_mountains() -> void:
+	# 右侧与远处山体：紫绿剪影，晚霞镶边
+	var peaks := [
+		[78.0, -70.0, 55.0, 34.0], [92.0, -18.0, 68.0, 42.0], [84.0, 38.0, 58.0, 30.0],
+		[30.0, -118.0, 80.0, 38.0], [-38.0, -128.0, 70.0, 30.0], [105.0, 78.0, 75.0, 36.0],
+	]
+	for p in peaks:
+		var m := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = p[2] * 0.06
+		cm.bottom_radius = p[2]
+		cm.height = p[3]
+		cm.radial_segments = 9
+		cm.material = mat(Color(0.14, 0.20, 0.24), 0, 0.85)
+		m.mesh = cm
+		m.position = Vector3(p[0], p[3] / 2 - 1.5, p[1])
+		m.rotation.y = rng.randf_range(0, 3.14)
+		add_child(m)
+		# 山腰雾带
+		var fog_band := MeshInstance3D.new()
+		var fm := CylinderMesh.new()
+		fm.top_radius = p[2] * 0.52
+		fm.bottom_radius = p[2] * 0.66
+		fm.height = 2.6
+		fm.radial_segments = 24
+		var fmat := mat(Color(0.95, 0.62, 0.52, 0.20), 0.3)
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.material = fmat
+		fog_band.mesh = fm
+		fog_band.position = Vector3(p[0], p[3] * 0.42, p[1])
+		add_child(fog_band)
+
+func _build_railway() -> void:
+	# 沿海单线铁道：路左侧，枕木 + 双轨 + 道砟
+	var ballast := MeshInstance3D.new()
+	var bp := PlaneMesh.new()
+	bp.size = Vector2(3.6, 190)
+	bp.material = mat(Color(0.24, 0.22, 0.23), 0, 0.5, 0.1)
+	ballast.mesh = bp
+	ballast.position = Vector3(-6.2, 0.045, -12)
+	add_child(ballast)
+	for i in range(120):
+		box(self, Vector3(-6.2, 0.09, 62 - i * 1.45), Vector3(2.3, 0.09, 0.42), Color(0.20, 0.15, 0.11), 0, 0.6)
+	for side in [-0.72, 0.72]:
+		var rail := box(self, Vector3(-6.2 + side, 0.20, -12), Vector3(0.09, 0.14, 190), Color(0.75, 0.72, 0.72), 0.12, 0.12)
+		rail.material_override = mat(Color(0.78, 0.74, 0.74), 0.1, 0.1, 0.9)
+	# 道口信号灯（红灯闪烁在 _physics_process）
+	for cz in [24.0, -34.0]:
+		box(self, Vector3(-4.2, 1.6, cz), Vector3(0.16, 3.2, 0.16), Color(0.85, 0.83, 0.80))
+		box(self, Vector3(-4.2, 3.35, cz), Vector3(0.95, 0.42, 0.2), Color(0.10, 0.10, 0.12))
+		for k in [-0.24, 0.24]:
+			var lamp := MeshInstance3D.new()
+			var sm2 := SphereMesh.new()
+			sm2.radius = 0.13
+			sm2.height = 0.26
+			sm2.material = mat(Color(1.0, 0.16, 0.12), 2.4)
+			lamp.mesh = sm2
+			lamp.position = Vector3(-4.2 + k, 3.35, cz + 0.14)
+			lamp.name = "crossing_lamp"
+			add_child(lamp)
+	# 列车：两节车厢，定时驶过
+	train = Node3D.new()
+	add_child(train)
+	for c in range(2):
+		var car := Node3D.new()
+		car.position.z = c * 13.5
+		train.add_child(car)
+		box(car, Vector3(0, 1.85, 0), Vector3(2.7, 2.9, 12.6), Color(0.82, 0.84, 0.86), 0, 0.3)
+		box(car, Vector3(0, 1.05, 0), Vector3(2.74, 0.65, 12.65), Color(0.16, 0.42, 0.62), 0, 0.35)
+		box(car, Vector3(0, 3.42, 0), Vector3(2.45, 0.28, 12.2), Color(0.45, 0.46, 0.50), 0, 0.4)
+		for wi in range(6):
+			box(car, Vector3(1.37, 2.35, -5.0 + wi * 2.0), Vector3(0.05, 0.95, 1.45), Color(1.0, 0.78, 0.46), 1.9)
+			box(car, Vector3(-1.37, 2.35, -5.0 + wi * 2.0), Vector3(0.05, 0.95, 1.45), Color(1.0, 0.78, 0.46), 1.9)
+		for wz in [-4.6, 4.6]:
+			box(car, Vector3(0, 0.38, wz), Vector3(2.1, 0.75, 2.6), Color(0.10, 0.10, 0.12))
+	var head := OmniLight3D.new()
+	head.position = Vector3(0, 1.6, -7.2)
+	head.light_color = Color(1.0, 0.86, 0.60)
+	head.light_energy = 2.2
+	head.omni_range = 16.0
+	train.add_child(head)
+	box(train, Vector3(0, 1.6, -6.42), Vector3(0.5, 0.4, 0.08), Color(1.0, 0.90, 0.66), 3.2)
+	train.position = Vector3(-6.2, 0.18, 130)
+
 
 func _build_temple(at: Vector3) -> void:
 	var t := Node3D.new()
@@ -264,12 +400,19 @@ func _build_temple(at: Vector3) -> void:
 		box(t, Vector3(0, 0.25 + i * 0.28, 8.6 - i * 0.9), Vector3(9, 0.5, 1.6), Color(0.30, 0.30, 0.34), 0, 0.3)
 
 func _build_forest() -> void:
-	for i in range(90):
-		var x := rng.randf_range(-WORLD, WORLD)
-		var z := rng.randf_range(-WORLD, WORLD)
-		if abs(x) < 17 and z > -72:
-			continue
-		_pine(Vector3(x, 0, z), rng.randf_range(0.9, 1.8))
+	# 右侧山脚丛林
+	for i in range(240):
+		var x := rng.randf_range(17, 88)
+		var z := rng.randf_range(-88, 70)
+		var y := maxf(0.0, (x - 34.0) * 0.16) * rng.randf_range(0.4, 1.0)
+		_pine(Vector3(x, y, z), rng.randf_range(1.0, 2.3))
+	# 路边与海边零星松树
+	for i in range(36):
+		var x := rng.randf_range(-9.5, -6.0) if i % 2 == 0 else rng.randf_range(6.5, 11.0)
+		_pine(Vector3(x, 0, rng.randf_range(-70, 55)), rng.randf_range(0.8, 1.5))
+	# 远山轮廓上的树影
+	for i in range(60):
+		_pine(Vector3(rng.randf_range(45, 95), rng.randf_range(4, 16), rng.randf_range(-95, 60)), rng.randf_range(1.8, 3.0))
 
 func _pine(at: Vector3, s: float) -> void:
 	var t := Node3D.new()
@@ -316,7 +459,7 @@ func _build_puddles() -> void:
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
-render_mode blend_mix, depth_draw_alpha_prepass, specular_schlick_ggx;
+render_mode blend_mix, depth_prepass_alpha, specular_schlick_ggx;
 uniform vec4 deep : source_color = vec4(0.10, 0.09, 0.14, 0.88);
 uniform vec4 sky_reflect : source_color = vec4(0.82, 0.44, 0.36, 1.0);
 uniform float time_scale = 1.0;
@@ -477,6 +620,26 @@ func _physics_process(delta: float) -> void:
 	camera.position.y = 1.62 + sin(bob) * 0.045
 	camera.rotation.x = pitch
 	camera.rotation.z = sin(bob * 0.5) * 0.006
+	# 列车驶过（约每 26 秒一趟）
+	train_t += delta
+	var cycle := fmod(train_t, 26.0)
+	if cycle < 9.0:
+		train.position.z = lerpf(125.0, -150.0, cycle / 9.0)
+	else:
+		train.position.z = 400.0
+	# 浪花涨落
+	var tt := Time.get_ticks_msec() / 1000.0
+	for i in range(3):
+		var foam := get_node_or_null("foam%d" % i) as MeshInstance3D
+		if foam:
+			foam.position.x = -28.5 - i * 1.7 + sin(tt * 0.55 - i * 0.7) * 0.85
+	# 道口红灯交替闪
+	var blink := int(tt * 1.6) % 2 == 0
+	for lamp in get_tree().get_nodes_in_group("crossing"):
+		pass
+	for child in get_children():
+		if child.name == "crossing_lamp":
+			(child as MeshInstance3D).visible = blink if child.position.x < -4.2 else not blink
 	# 涟漪扩散
 	var t := Time.get_ticks_msec() / 1000.0
 	for rp in ripples:
