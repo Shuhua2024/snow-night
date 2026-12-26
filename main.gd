@@ -126,35 +126,121 @@ func _build_clouds() -> void:
 		c.scale = Vector3(rng.randf_range(1.8, 3.4), rng.randf_range(0.07, 0.14), 1.0)
 		add_child(c)
 
-func _house(at: Vector3, w: float, h: float, wall_c: Color, flip: float) -> void:
+func _house(at: Vector3, w: float, h: float, d: float, wall_c: Color, flip: float) -> void:
 	var t := Node3D.new()
 	t.position = at
-	t.rotation.y = flip
+	t.rotation.y = flip + rng.randf_range(-0.035, 0.035)
 	add_child(t)
-	box(t, Vector3(0, h / 2, 0), Vector3(w, h, 7), wall_c, 0, 0.55)
-	# 坡屋顶（两块斜板）+ 湿瓦反光
+	box(t, Vector3(0, h / 2, 0), Vector3(w, h, d), wall_c, 0, 0.55)
+	# 一楼店面/玄关凸出（随机）
+	if rng.randf() < 0.55:
+		box(t, Vector3(rng.randf_range(-w/4, w/4), 1.35, d/2 + 0.55), Vector3(w * rng.randf_range(0.45, 0.7), 2.7, 1.1), wall_c.darkened(0.12), 0, 0.5)
+		box(t, Vector3(0, 2.85, d/2 + 0.7), Vector3(w * 0.75, 0.14, 1.6), Color(0.14, 0.14, 0.18), 0, 0.3)
+	# 坡屋顶：倾角、颜色随机，湿瓦反光
+	var roof_c: Color = [Color(0.13,0.13,0.18), Color(0.20,0.14,0.12), Color(0.12,0.16,0.16), Color(0.24,0.16,0.13)][rng.randi_range(0,3)]
+	var tilt := rng.randf_range(19, 33)
 	for side in [-1, 1]:
-		var r := box(t, Vector3(0, h + 1.05, side * 1.95), Vector3(w + 1.4, 0.22, 4.6), Color(0.13, 0.13, 0.17), 0, 0.28)
-		r.rotation_degrees.x = side * 26
-	box(t, Vector3(0, h + 2.05, 0), Vector3(w + 1.2, 0.28, 0.5), Color(0.16, 0.15, 0.19), 0, 0.3)
-	# 暖窗 + 门
-	var cols := int(w / 2.6)
+		var r := box(t, Vector3(0, h + d * 0.16, side * d * 0.27), Vector3(w + rng.randf_range(0.8, 1.8), 0.2, d * 0.68), roof_c, 0, 0.26)
+		r.rotation_degrees.x = side * tilt
+	box(t, Vector3(0, h + d * 0.34, 0), Vector3(w + 1.0, 0.26, 0.45), roof_c.darkened(0.15), 0, 0.3)
+	# 窗：位置大小不一，有的暗着
+	var cols := maxi(2, int(w / rng.randf_range(2.0, 3.0)))
 	for i in range(cols):
-		var x := -w / 2 + 1.6 + i * 2.6
-		if rng.randf() < 0.82:
-			box(t, Vector3(x, h * 0.55, 3.53), Vector3(1.15, 1.5, 0.08), Color(1.0, 0.70, 0.36), 1.7)
-		if h > 5.2 and rng.randf() < 0.7:
-			box(t, Vector3(x, h * 0.85, 3.53), Vector3(1.0, 1.15, 0.08), Color(1.0, 0.74, 0.42), 1.4)
-	box(t, Vector3(w * 0.28, 1.25, 3.54), Vector3(1.25, 2.5, 0.1), Color(0.20, 0.13, 0.09))
-	# 屋檐滴水线
-	box(t, Vector3(0, h + 0.12, 4.05), Vector3(w + 1.3, 0.07, 0.07), Color(0.75, 0.72, 0.78), 0.25, 0.15)
+		var x := -w / 2 + (i + 0.5) * (w / cols) + rng.randf_range(-0.25, 0.25)
+		var floors := int(h / 2.7)
+		for f in range(floors):
+			if rng.randf() < 0.24:
+				box(t, Vector3(x, 1.55 + f * 2.65, d/2 + 0.04), Vector3(1.05, 1.35, 0.07), Color(0.10, 0.12, 0.18), 0, 0.15)
+			else:
+				box(t, Vector3(x, 1.55 + f * 2.65, d/2 + 0.04), Vector3(rng.randf_range(0.95, 1.35), rng.randf_range(1.2, 1.6), 0.07), Color(1.0, rng.randf_range(0.66, 0.78), 0.38), rng.randf_range(1.2, 2.0))
+				box(t, Vector3(x, 1.55 + f * 2.65, d/2 + 0.09), Vector3(0.07, 1.4, 0.03), Color(0.16, 0.12, 0.10))
+	# 门 + 暖帘/招牌小灯
+	var door_x := rng.randf_range(-w/3, w/3)
+	box(t, Vector3(door_x, 1.2, d/2 + 0.05), Vector3(1.15, 2.4, 0.09), Color(0.19, 0.12, 0.08))
+	if rng.randf() < 0.5:
+		var sign_c: Color = [Color(1.0,0.45,0.35), Color(0.45,0.75,1.0), Color(1.0,0.80,0.40)][rng.randi_range(0,2)]
+		box(t, Vector3(door_x + 1.15, 2.35, d/2 + 0.28), Vector3(0.42, 1.15, 0.16), sign_c, 2.0)
+		var sl := OmniLight3D.new()
+		sl.position = Vector3(door_x + 1.15, 2.3, d/2 + 0.8)
+		sl.light_color = sign_c
+		sl.light_energy = 0.55
+		sl.omni_range = 5.5
+		t.add_child(sl)
+	# 空调外机/杂物
+	if rng.randf() < 0.6:
+		box(t, Vector3(rng.randf_range(-w/3, w/3), 0.42, d/2 + 0.45), Vector3(0.85, 0.65, 0.35), Color(0.62, 0.64, 0.66), 0, 0.4)
 
 func _build_houses() -> void:
-	var palette := [Color(0.42, 0.36, 0.34), Color(0.36, 0.34, 0.38), Color(0.48, 0.40, 0.33), Color(0.33, 0.36, 0.36)]
-	for i in range(8):
-		var z := 36.0 - i * 12.5
-		_house(Vector3(-11.5 - rng.randf_range(0, 2), 0, z), rng.randf_range(8, 11), rng.randf_range(4.2, 6.8), palette[i % 4], PI / 2)
-		_house(Vector3(11.5 + rng.randf_range(0, 2), 0, z - 5.5), rng.randf_range(8, 11), rng.randf_range(4.2, 6.8), palette[(i + 2) % 4], -PI / 2)
+	var palette := [Color(0.46,0.40,0.36), Color(0.38,0.37,0.42), Color(0.52,0.44,0.36), Color(0.35,0.39,0.38), Color(0.50,0.42,0.40), Color(0.42,0.36,0.30)]
+	# 沿街两侧：进深、高度、间距全部随机，中间留巷口
+	for side in [-1, 1]:
+		var z := 44.0
+		while z > -50.0:
+			var w := rng.randf_range(6.0, 11.5)
+			if rng.randf() < 0.16:
+				z -= rng.randf_range(2.5, 4.5)  # 巷口/空地
+				continue
+			var h := rng.randf_range(3.4, 8.6)
+			var d := rng.randf_range(5.5, 8.5)
+			var setback := rng.randf_range(0.0, 3.2)
+			_house(Vector3(side * (10.6 + setback + d * 0.28), 0, z - w / 2), w, h, d, palette[rng.randi_range(0, palette.size() - 1)], -side * PI / 2)
+			z -= w + rng.randf_range(0.4, 2.6)
+		# 第二排：退后错开，只露屋顶和上层
+		var z2 := 48.0
+		while z2 > -54.0:
+			var w2 := rng.randf_range(7.0, 12.0)
+			_house(Vector3(side * rng.randf_range(21.0, 27.0), 0, z2 - w2 / 2), w2, rng.randf_range(5.0, 10.5), rng.randf_range(6.0, 9.0), palette[rng.randi_range(0, palette.size() - 1)].darkened(0.14), -side * PI / 2)
+			z2 -= w2 + rng.randf_range(1.0, 5.0)
+	_build_poles()
+	_build_vending()
+
+func _build_poles() -> void:
+	# 电线杆 + 垂线
+	var tops: Array = []
+	for i in range(7):
+		var z := 40.0 - i * 14.5
+		var x := 7.6 if i % 2 == 0 else -7.6
+		box(self, Vector3(x, 4.4, z), Vector3(0.24, 8.8, 0.24), Color(0.16, 0.14, 0.13), 0, 0.5)
+		box(self, Vector3(x, 8.15, z), Vector3(2.3, 0.16, 0.16), Color(0.16, 0.14, 0.13))
+		box(self, Vector3(x, 7.45, z), Vector3(1.7, 0.14, 0.14), Color(0.16, 0.14, 0.13))
+		tops.append(Vector3(x, 8.2, z))
+	for i in range(tops.size() - 1):
+		for off in [-0.95, 0.0, 0.95]:
+			var a: Vector3 = tops[i] + Vector3(off, 0, 0)
+			var b: Vector3 = tops[i + 1] + Vector3(off, 0, 0)
+			var prev := a
+			for k in range(1, 9):
+				var t := k / 8.0
+				var p := a.lerp(b, t)
+				p.y -= sin(t * PI) * 1.15
+				_wire(prev, p)
+				prev = p
+
+func _wire(a: Vector3, b: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.022
+	cm.bottom_radius = 0.022
+	cm.height = a.distance_to(b)
+	cm.material = mat(Color(0.05, 0.05, 0.07))
+	mi.mesh = cm
+	mi.position = (a + b) / 2
+	add_child(mi)
+	mi.look_at(b, Vector3.UP)
+	mi.rotate_object_local(Vector3.RIGHT, PI / 2)
+
+func _build_vending() -> void:
+	# 路边自动售货机，雨后亮着
+	for at in [Vector3(-7.4, 0, 18), Vector3(7.4, 0, -8), Vector3(-7.4, 0, -30)]:
+		var flip := 1.0 if at.x < 0 else -1.0
+		box(self, at + Vector3(0, 1.0, 0), Vector3(0.75, 2.0, 1.15), Color(0.72, 0.16, 0.14), 0, 0.35)
+		box(self, at + Vector3(flip * 0.4, 1.25, 0), Vector3(0.06, 1.25, 0.85), Color(0.85, 0.93, 1.0), 2.4)
+		var l := OmniLight3D.new()
+		l.position = at + Vector3(flip * 1.1, 1.3, 0)
+		l.light_color = Color(0.75, 0.86, 1.0)
+		l.light_energy = 0.8
+		l.omni_range = 6.0
+		add_child(l)
 
 func _build_temple(at: Vector3) -> void:
 	var t := Node3D.new()
@@ -226,41 +312,63 @@ func _build_lamps() -> void:
 			add_child(light)
 
 func _build_puddles() -> void:
-	# 积水：镜面材质反射天空与灯光，带雨后涟漪
-	for i in range(42):
+	# 积水：不规则叠片 + 菲涅尔反射晚霞，涟漪扰动
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_alpha_prepass, specular_schlick_ggx;
+uniform vec4 deep : source_color = vec4(0.10, 0.09, 0.14, 0.88);
+uniform vec4 sky_reflect : source_color = vec4(0.82, 0.44, 0.36, 1.0);
+uniform float time_scale = 1.0;
+void fragment() {
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	float ripple = sin(UV.x * 90.0 + TIME * 1.6 * time_scale) * sin(UV.y * 80.0 - TIME * 1.3 * time_scale);
+	vec3 col = mix(deep.rgb, sky_reflect.rgb, clamp(0.12 + fres * 0.80 + ripple * 0.05, 0.0, 1.0));
+	ALBEDO = col;
+	ALPHA = deep.a;
+	ROUGHNESS = 0.05;
+	METALLIC = 0.85;
+	SPECULAR = 1.0;
+	EMISSION = sky_reflect.rgb * fres * 0.10;
+}
+"""
+	for i in range(40):
 		var on_road := i < 26
-		var x := rng.randf_range(-3.6, 3.6) if on_road else rng.randf_range(-8.5, 8.5)
-		var z := rng.randf_range(-52, 44)
-		var p := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		var r := rng.randf_range(0.8, 2.4)
-		cm.top_radius = r
-		cm.bottom_radius = r
-		cm.height = 0.015
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.98, 0.62, 0.50)
-		m.metallic = 1.0
-		m.roughness = 0.07
-		cm.material = m
-		p.mesh = cm
-		p.position = Vector3(x, 0.035, z)
-		p.scale = Vector3(1, 1, rng.randf_range(0.45, 0.8))
-		add_child(p)
-		ripples.append({"pos": Vector3(x, 0.06, z), "r": r, "phase": rng.randf_range(0, 6.28)})
-	# 涟漪环
+		var cx := rng.randf_range(-3.4, 3.4) if on_road else rng.randf_range(-8.2, 8.2)
+		var cz := rng.randf_range(-52, 44)
+		var base_r := rng.randf_range(0.9, 2.3)
+		var blobs := rng.randi_range(3, 5)
+		for b in range(blobs):
+			var p := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			var r := base_r * rng.randf_range(0.45, 0.95)
+			cm.top_radius = r
+			cm.bottom_radius = r
+			cm.height = 0.012
+			cm.radial_segments = 28
+			var sm := ShaderMaterial.new()
+			sm.shader = shader
+			sm.set_shader_parameter("time_scale", rng.randf_range(0.7, 1.4))
+			cm.material = sm
+			p.mesh = cm
+			p.position = Vector3(cx + rng.randf_range(-base_r, base_r) * 0.75, 0.032 + b * 0.0012, cz + rng.randf_range(-base_r, base_r) * 0.5)
+			p.scale = Vector3(rng.randf_range(0.8, 1.35), 1, rng.randf_range(0.4, 0.75))
+			p.rotation.y = rng.randf_range(0, 3.14)
+			add_child(p)
+		ripples.append({"pos": Vector3(cx, 0.055, cz), "r": base_r, "phase": rng.randf_range(0, 6.28)})
 	for rp in ripples:
 		for k in range(2):
 			var ring := MeshInstance3D.new()
 			var tm := TorusMesh.new()
-			tm.inner_radius = 0.96
+			tm.inner_radius = 0.97
 			tm.outer_radius = 1.0
-			var m := mat(Color(1.0, 0.80, 0.70, 0.5), 0.4)
+			var m := mat(Color(1.0, 0.82, 0.72, 0.4), 0.35)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			tm.material = m
 			ring.mesh = tm
 			ring.position = rp.pos
-			ring.scale = Vector3(0.2, 0.02, 0.2)
+			ring.scale = Vector3(0.2, 0.015, 0.2)
 			add_child(ring)
 			rp["ring%d" % k] = ring
 
