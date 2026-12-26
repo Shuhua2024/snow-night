@@ -26,9 +26,19 @@ jobs:
         with:
           name: SnowNight-Windows-exe
           path: build/
+      - name: Read version
+        id: ver
+        run: echo "v=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+      - name: Package build
+        run: cd build && zip -r ../SunsetSnow-Windows.zip . && cd ..
       - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd build && zip -r ../SunsetSnow-Windows.zip . && cd ..
-          gh release create v0.9-beta SunsetSnow-Windows.zip --title "晚霞 · 海岸小镇 Beta" --notes "Beta 版（第一版模子）：日本海岸小镇。海、沙滩、铁道列车、沿海路、几座小房子、丛林和山。下载 SunsetSnow-Windows.zip，解压双击 exe。WASD 移动，鼠标转视角，Shift 跑，左上角显示帧率。" || gh release upload v0.9-beta SunsetSnow-Windows.zip --clobber
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta-${{ steps.ver.outputs.v }}
+          name: 晚霞 · 海岸小镇 Beta ${{ steps.ver.outputs.v }}
+          body: |
+            Beta 版（第一版模子）：日本海岸小镇。海、沙滩、铁道列车、沿海路、几座小房子、丛林和山。下载 SunsetSnow-Windows.zip，解压双击 exe。WASD 移动，鼠标转视角，Shift 跑，左上角显示帧率。
+
+            ${{ github.event.head_commit.message }}
+          files: SunsetSnow-Windows.zip
+          make_latest: true
