@@ -13,6 +13,13 @@ var train: Node3D
 var train_t := 0.0
 var rng := RandomNumberGenerator.new()
 var fps_label: Label
+var puddle_spots: Array = []
+var step_acc := 0.0
+var audio_players := {}
+var horn_done := false
+var gull_timer := 3.0
+var bell_timer := 0.0
+var birds: Array = []
 
 func mat(c: Color, emission := 0.0, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -120,6 +127,13 @@ func _build_world() -> void:
 	_build_lamps()
 	_build_puddles()
 	_build_drips()
+	_build_station()
+	_build_shrine()
+	_build_lighthouse()
+	_build_boats()
+	_build_details()
+	_build_birds()
+	_build_audio()
 
 func _build_clouds() -> void:
 	# 雨后云层：压扁的粉紫云团，边缘透晚霞
@@ -500,6 +514,7 @@ void fragment() {
 			p.rotation.y = rng.randf_range(0, 3.14)
 			add_child(p)
 		ripples.append({"pos": Vector3(cx, 0.055, cz), "r": base_r, "phase": rng.randf_range(0, 6.28)})
+		puddle_spots.append(Vector3(cx, 0, cz))
 	for rp in ripples:
 		for k in range(2):
 			var ring := MeshInstance3D.new()
@@ -544,6 +559,265 @@ func _build_drips() -> void:
 	p.position = Vector3(0, 3.5, -10)
 	add_child(p)
 
+func _label3d(parent: Node3D, text: String, pos: Vector3, size: int, col: Color) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.pixel_size = 0.008
+	l.modulate = col
+	l.outline_size = 6
+	l.outline_modulate = Color(0.08, 0.07, 0.09)
+	l.position = pos
+	l.rotation.y = PI / 2
+	parent.add_child(l)
+
+func _build_station() -> void:
+	# 小站台：站牌、候车棚、长椅、时刻表
+	var t := Node3D.new()
+	t.position = Vector3(-3.4, 0, 6)
+	add_child(t)
+	box(t, Vector3(0, 0.28, 0), Vector3(2.6, 0.56, 20), Color(0.42, 0.40, 0.40), 0, 0.45)
+	box(t, Vector3(1.18, 0.58, 0), Vector3(0.28, 0.04, 20), Color(0.92, 0.78, 0.30), 0.15, 0.5)
+	for z in [-7.0, 0.0, 7.0]:
+		box(t, Vector3(-0.9, 1.9, z), Vector3(0.16, 2.8, 0.16), Color(0.30, 0.34, 0.36))
+	var roof := box(t, Vector3(-0.2, 3.45, 0), Vector3(3.0, 0.16, 15), Color(0.16, 0.22, 0.28), 0, 0.3)
+	roof.rotation_degrees.z = 6
+	for z in [-4.5, 2.5]:
+		box(t, Vector3(-0.55, 0.95, z), Vector3(0.55, 0.1, 2.6), Color(0.42, 0.28, 0.16))
+		box(t, Vector3(-0.85, 1.3, z), Vector3(0.09, 0.7, 2.6), Color(0.42, 0.28, 0.16))
+	box(t, Vector3(-1.05, 1.75, -1.2), Vector3(0.08, 1.5, 1.1), Color(0.92, 0.90, 0.84), 0.35)
+	_label3d(t, "夕凪駅", Vector3(0.4, 2.9, 8.6), 96, Color(0.96, 0.94, 0.90))
+	box(t, Vector3(0.4, 2.9, 8.45), Vector3(0.1, 0.85, 2.6), Color(0.14, 0.30, 0.46), 0.4)
+	_label3d(t, "ゆうなぎ", Vector3(0.4, 2.35, 8.6), 52, Color(0.85, 0.88, 0.92))
+
+func _build_shrine() -> void:
+	# 海边小神社：鸟居、石灯笼、绘马
+	var t := Node3D.new()
+	t.position = Vector3(10.5, 0, -34)
+	t.rotation.y = -0.5
+	add_child(t)
+	var red := Color(0.72, 0.16, 0.12)
+	for x in [-1.7, 1.7]:
+		var p := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.24
+		cm.bottom_radius = 0.30
+		cm.height = 4.6
+		cm.material = mat(red, 0, 0.45)
+		p.mesh = cm
+		p.position = Vector3(x, 2.3, 0)
+		t.add_child(p)
+	var top := box(t, Vector3(0, 4.85, 0), Vector3(5.4, 0.42, 0.55), red, 0, 0.4)
+	top.rotation_degrees.z = 0
+	box(t, Vector3(0, 4.15, 0), Vector3(4.4, 0.32, 0.42), red, 0, 0.4)
+	box(t, Vector3(0, 4.5, 0), Vector3(0.34, 0.75, 0.4), red, 0, 0.4)
+	# 小社殿
+	box(t, Vector3(0, 1.15, -4.6), Vector3(3.4, 2.3, 2.6), Color(0.34, 0.22, 0.14), 0, 0.55)
+	for side in [-1, 1]:
+		var r := box(t, Vector3(0, 2.85, -4.6 + side * 0.85), Vector3(4.4, 0.2, 2.2), Color(0.16, 0.15, 0.18), 0, 0.3)
+		r.rotation_degrees.x = side * 28
+	box(t, Vector3(0, 1.2, -3.28), Vector3(1.1, 1.7, 0.08), Color(1.0, 0.74, 0.42), 1.5)
+	for x in [-2.6, 2.6]:
+		box(t, Vector3(x, 0.55, -1.8), Vector3(0.42, 1.1, 0.42), Color(0.48, 0.48, 0.50), 0, 0.5)
+		box(t, Vector3(x, 1.32, -1.8), Vector3(0.55, 0.45, 0.55), Color(1.0, 0.76, 0.44), 1.9)
+		box(t, Vector3(x, 1.68, -1.8), Vector3(0.85, 0.18, 0.85), Color(0.40, 0.40, 0.44), 0, 0.45)
+
+func _build_lighthouse() -> void:
+	var t := Node3D.new()
+	t.position = Vector3(-24, 0, -78)
+	add_child(t)
+	for i in range(5):
+		var seg := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 1.55 - i * 0.11
+		cm.bottom_radius = 1.66 - i * 0.11
+		cm.height = 3.0
+		cm.material = mat(Color(0.92, 0.90, 0.88) if i % 2 == 0 else Color(0.74, 0.20, 0.16), 0, 0.45)
+		seg.mesh = cm
+		seg.position.y = 1.5 + i * 3.0
+		t.add_child(seg)
+	box(t, Vector3(0, 15.6, 0), Vector3(1.9, 1.5, 1.9), Color(1.0, 0.86, 0.55), 3.0)
+	box(t, Vector3(0, 16.7, 0), Vector3(2.4, 0.5, 2.4), Color(0.16, 0.16, 0.20))
+	var beam := OmniLight3D.new()
+	beam.position = Vector3(0, 15.6, 0)
+	beam.light_color = Color(1.0, 0.84, 0.55)
+	beam.light_energy = 2.4
+	beam.omni_range = 55.0
+	t.add_child(beam)
+
+func _build_boats() -> void:
+	for i in range(4):
+		var t := Node3D.new()
+		t.position = Vector3(rng.randf_range(-58, -38), 0.25, rng.randf_range(-70, 30))
+		t.rotation.y = rng.randf_range(0, 3.14)
+		add_child(t)
+		box(t, Vector3(0, 0.45, 0), Vector3(2.0, 0.9, 6.4), [Color(0.80,0.82,0.84), Color(0.20,0.42,0.60), Color(0.72,0.30,0.22)][i % 3], 0, 0.4)
+		box(t, Vector3(0, 1.25, -0.6), Vector3(1.5, 1.1, 2.0), Color(0.88, 0.86, 0.82), 0, 0.45)
+		box(t, Vector3(0, 1.45, 0.45), Vector3(1.2, 0.55, 0.07), Color(1.0, 0.78, 0.46), 1.6)
+		box(t, Vector3(0, 2.9, 1.4), Vector3(0.09, 3.6, 0.09), Color(0.30, 0.24, 0.18))
+
+func _build_details() -> void:
+	# 护栏（海侧）+ 反光柱
+	for i in range(30):
+		var z := 52.0 - i * 4.2
+		if abs(z - 6.0) < 11.0:
+			continue
+		box(self, Vector3(-4.35, 0.55, z), Vector3(0.14, 1.1, 0.14), Color(0.72, 0.74, 0.76), 0, 0.35)
+		if i < 29:
+			box(self, Vector3(-4.35, 0.92, z - 2.1), Vector3(0.07, 0.30, 4.2), Color(0.78, 0.80, 0.82), 0.06, 0.28)
+	# 沙滩礁石 + 草丛
+	for i in range(46):
+		var rock := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = rng.randf_range(0.35, 1.3)
+		sm.height = sm.radius * 1.5
+		sm.material = mat(Color(0.30, 0.29, 0.32), 0, 0.42, 0.1)
+		rock.mesh = sm
+		rock.position = Vector3(rng.randf_range(-27, -11), sm.radius * 0.32, rng.randf_range(-80, 58))
+		rock.scale = Vector3(1, rng.randf_range(0.45, 0.75), rng.randf_range(0.7, 1.2))
+		rock.rotation.y = rng.randf_range(0, 3.14)
+		add_child(rock)
+	for i in range(130):
+		var tuft := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.01
+		cm.bottom_radius = rng.randf_range(0.22, 0.45)
+		cm.height = rng.randf_range(0.4, 0.85)
+		cm.material = mat(Color(0.14, 0.30, 0.18), 0, 0.7)
+		tuft.mesh = cm
+		var gx := rng.randf_range(5.2, 15.0) if i % 2 == 0 else rng.randf_range(-10.5, -8.6)
+		tuft.position = Vector3(gx, cm.height / 2, rng.randf_range(-75, 58))
+		add_child(tuft)
+	# 路面井盖 + 排水沟盖
+	for i in range(9):
+		var mh := MeshInstance3D.new()
+		var cm2 := CylinderMesh.new()
+		cm2.top_radius = 0.42
+		cm2.bottom_radius = 0.42
+		cm2.height = 0.025
+		cm2.material = mat(Color(0.22, 0.22, 0.25), 0, 0.3, 0.6)
+		mh.mesh = cm2
+		mh.position = Vector3(rng.randf_range(-2.4, 2.4), 0.06, 44 - i * 12.0)
+		add_child(mh)
+	# 邮筒（红色圆柱）+ 电话亭
+	for at in [Vector3(5.6, 0, 22), Vector3(5.6, 0, -18)]:
+		var post := MeshInstance3D.new()
+		var cm3 := CylinderMesh.new()
+		cm3.top_radius = 0.34
+		cm3.bottom_radius = 0.38
+		cm3.height = 1.25
+		cm3.material = mat(Color(0.76, 0.16, 0.13), 0, 0.4)
+		post.mesh = cm3
+		post.position = at + Vector3(0, 0.63, 0)
+		add_child(post)
+		box(self, at + Vector3(-0.36, 1.02, 0), Vector3(0.06, 0.09, 0.42), Color(0.10, 0.09, 0.09))
+	var booth := Node3D.new()
+	booth.position = Vector3(5.8, 0, -2)
+	add_child(booth)
+	box(booth, Vector3(0, 1.25, 0), Vector3(1.05, 2.5, 1.05), Color(0.18, 0.52, 0.34), 0, 0.35)
+	box(booth, Vector3(-0.54, 1.45, 0), Vector3(0.05, 1.7, 0.8), Color(0.82, 0.94, 0.90), 1.5)
+	box(booth, Vector3(0, 2.62, 0), Vector3(1.2, 0.22, 1.2), Color(0.14, 0.40, 0.27))
+	# 自行车（简笔：两轮 + 车架）靠在路边
+	for at in [Vector3(5.3, 0, 12), Vector3(5.3, 0, -27)]:
+		var bike := Node3D.new()
+		bike.position = at
+		bike.rotation.y = rng.randf_range(-0.2, 0.2)
+		add_child(bike)
+		for wz in [-0.52, 0.52]:
+			var wheel := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.30
+			tm.outer_radius = 0.345
+			tm.material = mat(Color(0.08, 0.08, 0.10), 0, 0.5)
+			wheel.mesh = tm
+			wheel.position = Vector3(0, 0.35, wz)
+			wheel.rotation_degrees.y = 90
+			bike.add_child(wheel)
+		var frame := box(bike, Vector3(0, 0.62, 0), Vector3(0.05, 0.05, 1.05), Color(0.55, 0.16, 0.14), 0, 0.35)
+		frame.rotation_degrees.x = -8
+		box(bike, Vector3(0, 0.92, -0.42), Vector3(0.05, 0.5, 0.05), Color(0.20, 0.20, 0.22))
+		box(bike, Vector3(0, 1.16, -0.42), Vector3(0.46, 0.05, 0.05), Color(0.20, 0.20, 0.22))
+		box(bike, Vector3(0, 0.98, 0.38), Vector3(0.24, 0.07, 0.34), Color(0.24, 0.16, 0.10))
+	# 晾衣杆 + 衣服（房子旁）
+	for at in [Vector3(9.2, 0, 20), Vector3(9.6, 0, -14)]:
+		box(self, at + Vector3(0, 1.5, -1.6), Vector3(0.09, 3.0, 0.09), Color(0.55, 0.56, 0.58))
+		box(self, at + Vector3(0, 1.5, 1.6), Vector3(0.09, 3.0, 0.09), Color(0.55, 0.56, 0.58))
+		box(self, at + Vector3(0, 2.95, 0), Vector3(0.05, 0.05, 3.4), Color(0.70, 0.71, 0.73))
+		for i in range(4):
+			var cloth_c: Color = [Color(0.92,0.90,0.86), Color(0.55,0.68,0.88), Color(0.94,0.72,0.72), Color(0.70,0.84,0.70)][i]
+			box(self, at + Vector3(0, 2.45, -1.25 + i * 0.82), Vector3(0.04, 0.95, 0.68), cloth_c, 0, 0.8)
+	# 烟囱炊烟
+	for at in [Vector3(14.5, 6.4, 15), Vector3(15.5, 5.6, -25)]:
+		var p := GPUParticles3D.new()
+		p.amount = 42
+		p.lifetime = 6.0
+		p.preprocess = 6.0
+		var pm := ParticleProcessMaterial.new()
+		pm.direction = Vector3(0.35, 1, 0.08)
+		pm.spread = 14.0
+		pm.initial_velocity_min = 0.55
+		pm.initial_velocity_max = 0.95
+		pm.gravity = Vector3.ZERO
+		pm.scale_min = 1.6
+		pm.scale_max = 3.4
+		p.process_material = pm
+		var q := QuadMesh.new()
+		q.size = Vector2(0.55, 0.55)
+		var m := mat(Color(0.94, 0.80, 0.78, 0.16), 0.2)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		q.material = m
+		p.draw_pass_1 = q
+		p.position = at
+		add_child(p)
+
+func _build_birds() -> void:
+	# 海鸟群：V 字飞行，翅膀扇动
+	for i in range(9):
+		var b := Node3D.new()
+		var body := box(b, Vector3.ZERO, Vector3(0.16, 0.13, 0.55), Color(0.92, 0.92, 0.94), 0.15, 0.7)
+		body.rotation_degrees.x = 0
+		var wl := box(b, Vector3(-0.5, 0.05, 0), Vector3(0.95, 0.035, 0.30), Color(0.88, 0.88, 0.92), 0.12, 0.7)
+		var wr := box(b, Vector3(0.5, 0.05, 0), Vector3(0.95, 0.035, 0.30), Color(0.88, 0.88, 0.92), 0.12, 0.7)
+		b.position = Vector3(-30 + (i % 3) * 3.2, 17 + i * 0.7, -40 + i * 4.5)
+		add_child(b)
+		birds.append({"node": b, "wl": wl, "wr": wr, "phase": rng.randf_range(0, 6.28), "speed": rng.randf_range(2.6, 3.6)})
+
+func _audio_player(name: String, path: String, vol: float, loop: bool) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	var stream := AudioStreamWAV.new()
+	var f := FileAccess.open(path, FileAccess.READ)
+	var raw := Marshalls.base64_to_raw(f.get_as_text().replace("\n", ""))
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = 22050
+	stream.stereo = false
+	stream.data = raw.slice(44)
+	if stream and loop:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	p.stream = stream
+	p.volume_db = vol
+	add_child(p)
+	audio_players[name] = p
+	return p
+
+func _build_audio() -> void:
+	_audio_player("ocean", "res://assets/audio_b64/ocean.txt", -13.0, true).play()
+	_audio_player("wind", "res://assets/audio_b64/wind.txt", -19.0, true).play()
+	_audio_player("crickets", "res://assets/audio_b64/crickets.txt", -26.0, true).play()
+	_audio_player("train", "res://assets/audio_b64/train.txt", -40.0, true).play()
+	_audio_player("horn", "res://assets/audio_b64/horn.txt", -9.0, false)
+	_audio_player("bell", "res://assets/audio_b64/bell.txt", -16.0, false)
+	_audio_player("gull1", "res://assets/audio_b64/gull1.txt", -18.0, false)
+	_audio_player("gull2", "res://assets/audio_b64/gull2.txt", -20.0, false)
+	_audio_player("step_road", "res://assets/audio_b64/step_road.txt", -17.0, false)
+	_audio_player("step_puddle", "res://assets/audio_b64/step_puddle.txt", -13.0, false)
+	_audio_player("step_sand", "res://assets/audio_b64/step_sand.txt", -19.0, false)
+	_audio_player("temple", "res://assets/audio_b64/temple_bell.txt", -24.0, false)
+
+
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.position = Vector3(0, 0.1, 42)
@@ -581,7 +855,7 @@ func _build_ui() -> void:
 	title.position = Vector2(-72, 16)
 	layer.add_child(title)
 	var hint := Label.new()
-	hint.text = "WASD 移动 · 鼠标转视角 · Shift 跑 · 沿着路，走到古寺"
+	hint.text = "WASD 移动 · 鼠标转视角 · Shift 跑 · 沿着海岸走，听海、等车"
 	hint.add_theme_font_size_override("font_size", 15)
 	hint.modulate = Color(0.88, 0.80, 0.78, 0.85)
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -601,6 +875,49 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _update_audio(delta: float, input_dir: Vector2, running: bool) -> void:
+	if audio_players.is_empty():
+		return
+	var px := player.position.x
+	# 海浪声随离海远近
+	(audio_players.ocean as AudioStreamPlayer).volume_db = clampf(-9.0 - maxf(0.0, px + 14.0) * 0.28, -26.0, -8.0)
+	# 脚步：按步频触发，踩水坑/沙滩/路面不同声
+	if input_dir.length() > 0:
+		step_acc += delta * (2.6 if running else 1.85)
+		if step_acc >= 1.0:
+			step_acc = 0.0
+			var in_puddle := false
+			for sp in puddle_spots:
+				if Vector2(player.position.x - sp.x, player.position.z - sp.z).length() < 1.9:
+					in_puddle = true
+					break
+			var key := "step_puddle" if in_puddle else ("step_sand" if px < -8.6 else "step_road")
+			var sp2 := audio_players[key] as AudioStreamPlayer
+			sp2.pitch_scale = rng.randf_range(0.92, 1.1)
+			sp2.play()
+	# 列车：靠近时隆隆声 + 鸣笛 + 道口铃
+	var train_dist := absf(train.position.z - player.position.z)
+	var tp := audio_players.train as AudioStreamPlayer
+	tp.volume_db = clampf(-8.0 - train_dist * 0.45, -42.0, -7.0) if train.position.z < 300.0 else -42.0
+	if train.position.z < 95.0 and train.position.z > 55.0 and not horn_done:
+		horn_done = true
+		(audio_players.horn as AudioStreamPlayer).play()
+	if train.position.z > 300.0:
+		horn_done = false
+	if train.position.z < 300.0 and train_dist < 85.0:
+		bell_timer -= delta
+		if bell_timer <= 0.0:
+			bell_timer = 0.62
+			(audio_players.bell as AudioStreamPlayer).play()
+	# 海鸥随机叫
+	gull_timer -= delta
+	if gull_timer <= 0.0:
+		gull_timer = rng.randf_range(4.0, 11.0)
+		(audio_players["gull1" if rng.randf() < 0.5 else "gull2"] as AudioStreamPlayer).play()
+	# 远处寺钟，偶尔
+	if rng.randf() < delta / 55.0:
+		(audio_players.temple as AudioStreamPlayer).play()
 
 func _physics_process(delta: float) -> void:
 	var input_dir := Vector2.ZERO
@@ -647,6 +964,17 @@ func _physics_process(delta: float) -> void:
 		if child.name == "crossing_lamp":
 			(child as MeshInstance3D).visible = blink if child.position.x < -4.2 else not blink
 	fps_label.text = "FPS %d" % Engine.get_frames_per_second()
+	_update_audio(delta, input_dir, running)
+	for bd in birds:
+		var bn: Node3D = bd.node
+		bn.position.z += delta * bd.speed
+		bn.position.x += sin(tt * 0.4 + bd.phase) * delta * 1.2
+		bn.position.y += sin(tt * 1.3 + bd.phase) * delta * 0.55
+		if bn.position.z > 85.0:
+			bn.position.z = -95.0
+		var flap := sin(tt * 7.0 + bd.phase) * 0.65
+		(bd.wl as MeshInstance3D).rotation.z = flap
+		(bd.wr as MeshInstance3D).rotation.z = -flap
 	# 涟漪扩散
 	var t := Time.get_ticks_msec() / 1000.0
 	for rp in ripples:
