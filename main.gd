@@ -21,6 +21,9 @@ var gull_timer := 3.0
 var bell_timer := 0.0
 var birds: Array = []
 var tex_cache := {}
+var sky_mat: ShaderMaterial
+var sun_light: DirectionalLight3D
+var day_t := 0.72
 
 func mat(c: Color, emission := 0.0, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -120,9 +123,36 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	var sky := Sky.new()
-	var s := PanoramaSkyMaterial.new()
-	s.panorama = tex("sky")
-	s.energy_multiplier = 1.15
+	var s := ShaderMaterial.new()
+	var sky_shader := Shader.new()
+	sky_shader.code = """
+shader_type sky;
+uniform float day_phase = 0.72;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void sky() {
+	float h = clamp(EYEDIR.y, -0.08, 1.0);
+	float sun_amt = clamp(1.0 - abs(day_phase - 0.72) * 3.2, 0.0, 1.0);
+	vec3 zenith = mix(vec3(0.10, 0.16, 0.34), vec3(0.22, 0.30, 0.55), sun_amt);
+	vec3 horizon = mix(vec3(0.55, 0.42, 0.48), vec3(1.0, 0.55, 0.32), sun_amt);
+	vec3 col = mix(horizon, zenith, pow(max(h, 0.0), 0.55));
+	vec2 uv = EYEDIR.xz / (abs(EYEDIR.y) + 0.18);
+	float cl = noise(uv * 1.6 + vec2(TIME * 0.008, 0.0)) * 0.6 + noise(uv * 3.8 + vec2(TIME * 0.014, 3.7)) * 0.4;
+	float cloud = smoothstep(0.52, 0.78, cl) * smoothstep(0.0, 0.16, h);
+	vec3 cloud_col = mix(vec3(0.42, 0.36, 0.48), vec3(1.0, 0.62, 0.48), sun_amt * (1.0 - h));
+	col = mix(col, cloud_col, cloud * 0.75);
+	float sun_disc = pow(max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0), 350.0);
+	col += vec3(1.0, 0.55, 0.30) * sun_disc * 2.4;
+	float glow = pow(max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0), 6.0);
+	col += vec3(0.95, 0.45, 0.25) * glow * 0.35 * sun_amt;
+	COLOR = col;
+}
+"""
+	s.shader = sky_shader
+	sky_mat = s
 	sky.sky_material = s
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
@@ -138,7 +168,7 @@ func _build_world() -> void:
 	e.fog_density = 0.006
 	# Forward+ 高级光照：屏幕空间反射/环境光遮蔽/间接光/体积雾
 	e.ssr_enabled = true
-	e.ssr_max_steps = 64
+	e.ssr_max_steps = 128
 	e.ssr_fade_in = 0.15
 	e.ssr_fade_out = 2.0
 	e.ssao_enabled = true
@@ -168,6 +198,7 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-7, 180, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 160.0
+	sun_light = sun
 	add_child(sun)
 
 	# 地面分区：草地（右）/ 沙滩（左）/ 沿海路
@@ -430,7 +461,7 @@ void fragment() {
 	var probe := ReflectionProbe.new()
 	probe.position = Vector3(-18, 6, 0)
 	probe.size = Vector3(90, 24, 220)
-	probe.intensity = 1.1
+	probe.intensity = 1.6
 	probe.update_mode = ReflectionProbe.UPDATE_ALWAYS
 	add_child(probe)
 	# 浪花线：靠岸的白色泡沫带，缓慢涨落（在 _physics_process 里动）
@@ -1170,6 +1201,15 @@ func _update_audio(delta: float, input_dir: Vector2, running: bool) -> void:
 		(audio_players.temple as AudioStreamPlayer).play()
 
 func _physics_process(delta: float) -> void:
+	day_t = fmod(day_t + delta / 480.0, 1.0)
+	if sky_mat:
+		sky_mat.set_shader_parameter("day_phase", day_t)
+	if sun_light:
+		var ang := (day_t - 0.25) * 360.0
+		sun_light.rotation_degrees = Vector3(-maxf(sin(deg_to_rad(ang)), -0.12) * 62.0, 180.0 + cos(deg_to_rad(ang)) * 55.0, 0)
+		var warm := clampf(1.0 - absf(day_t - 0.72) * 3.0, 0.0, 1.0)
+		sun_light.light_color = Color(1.0, lerpf(0.88, 0.52, warm), lerpf(0.80, 0.30, warm))
+		sun_light.light_energy = lerpf(0.25, 2.1, clampf(sin(deg_to_rad(ang)) * 1.6 + 0.35, 0.0, 1.0))
 	var input_dir := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): input_dir.x -= 1
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): input_dir.x += 1
