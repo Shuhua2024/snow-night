@@ -2,7 +2,7 @@ extends Node3D
 ## 晚霞 · Sunset Snow —— 雨后的晚霞，第一人称散步。
 ## WASD 移动，鼠标转视角，Shift 跑，Esc 释放鼠标。
 
-const WORLD := 90.0
+const WORLD := 170.0
 var player: CharacterBody3D
 var camera: Camera3D
 var yaw := 0.0
@@ -70,6 +70,18 @@ func box_tex(parent: Node3D, pos: Vector3, size: Vector3, name: String, tint: Co
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
+
+func soft_dot() -> ImageTexture:
+	if tex_cache.has("_dot"):
+		return tex_cache["_dot"]
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for y in range(128):
+		for x in range(128):
+			var d := Vector2(x - 64, y - 64).length() / 64.0
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0) ** 2))
+	var t := ImageTexture.create_from_image(img)
+	tex_cache["_dot"] = t
+	return t
 
 func collide(parent: Node3D, pos: Vector3, size: Vector3) -> void:
 	var body := StaticBody3D.new()
@@ -176,7 +188,7 @@ func _build_world() -> void:
 	add_child(beach)
 	var road := MeshInstance3D.new()
 	var rp := PlaneMesh.new()
-	rp.size = Vector2(7.5, 150)
+	rp.size = Vector2(7.5, 300)
 	rp.material = mat_tex("asphalt", Color(0.66, 0.64, 0.70), 0.52, 1.0, 0.06)
 	(rp.material as StandardMaterial3D).uv1_scale = Vector3(3.0, 60.0, 1.0)
 	road.mesh = rp
@@ -299,6 +311,8 @@ func _build_houses() -> void:
 	var spots := [
 		[13.5, 30.0], [16.0, 14.0], [12.5, 2.0], [18.5, -12.0],
 		[14.0, -26.0], [20.0, -38.0], [13.0, -46.0], [24.0, 24.0], [26.0, -20.0],
+		[15.0, 48.0], [13.0, 66.0], [18.0, 84.0], [14.0, -64.0], [17.0, -82.0],
+		[13.5, -100.0], [19.0, -118.0], [15.0, 104.0], [22.0, 58.0], [23.0, -72.0],
 	]
 	for sp in spots:
 		_house(Vector3(sp[0] + rng.randf_range(-1.5, 1.5), 0, sp[1] + rng.randf_range(-2, 2)),
@@ -359,7 +373,7 @@ func _build_vending() -> void:
 func _build_sea() -> void:
 	var sea := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(150, 320)
+	pm.size = Vector2(190, 520)
 	pm.subdivide_width = 48
 	pm.subdivide_depth = 48
 	var shader := Shader.new()
@@ -390,15 +404,22 @@ void fragment() {
 	ROUGHNESS = 0.045;
 	METALLIC = 0.88;
 	SPECULAR = 1.0;
-	EMISSION = sunset.rgb * fres * 0.10;
+	float glitter = pow(max(0.0, w1 * w2), 6.0) * 1.6;
+	EMISSION = sunset.rgb * (fres * 0.10 + glitter * 0.35);
 }
 """
 	var sm := ShaderMaterial.new()
 	sm.shader = shader
 	pm.material = sm
 	sea.mesh = pm
-	sea.position = Vector3(-102, 0.12, -10)
+	sea.position = Vector3(-122, 0.12, -10)
 	add_child(sea)
+	var probe := ReflectionProbe.new()
+	probe.position = Vector3(-18, 6, 0)
+	probe.size = Vector3(90, 24, 220)
+	probe.intensity = 1.1
+	probe.update_mode = ReflectionProbe.UPDATE_ALWAYS
+	add_child(probe)
 	# 浪花线：靠岸的白色泡沫带，缓慢涨落（在 _physics_process 里动）
 	for i in range(3):
 		var foam := MeshInstance3D.new()
@@ -425,12 +446,25 @@ func _build_mountains() -> void:
 		cm.top_radius = p[2] * 0.06
 		cm.bottom_radius = p[2]
 		cm.height = p[3]
-		cm.radial_segments = 9
-		cm.material = mat(Color(0.14, 0.20, 0.24), 0, 0.85)
+		cm.radial_segments = 42
+		cm.material = mat_tex("grass", Color(0.34, 0.44, 0.42), 0.9, 14.0)
 		m.mesh = cm
 		m.position = Vector3(p[0], p[3] / 2 - 1.5, p[1])
 		m.rotation.y = rng.randf_range(0, 3.14)
+		m.scale = Vector3(1.25, 1.0, 0.82)
 		add_child(m)
+		for k in range(3):
+			var sub := MeshInstance3D.new()
+			var sc := CylinderMesh.new()
+			sc.top_radius = p[2] * 0.05
+			sc.bottom_radius = p[2] * rng.randf_range(0.42, 0.62)
+			sc.height = p[3] * rng.randf_range(0.5, 0.75)
+			sc.radial_segments = 36
+			sc.material = mat_tex("ballast", Color(0.42, 0.48, 0.50), 0.92, 10.0)
+			sub.mesh = sc
+			sub.position = Vector3(p[0] + rng.randf_range(-1, 1) * p[2] * 0.55, sc.height / 2 - 1.5, p[1] + rng.randf_range(-1, 1) * p[2] * 0.4)
+			sub.scale = Vector3(1.3, 1.0, 0.8)
+			add_child(sub)
 		# 山腰雾带
 		var fog_band := MeshInstance3D.new()
 		var fm := CylinderMesh.new()
@@ -450,7 +484,7 @@ func _build_railway() -> void:
 	# 沿海单线铁道：路左侧，枕木 + 双轨 + 道砟
 	var ballast := MeshInstance3D.new()
 	var bp := PlaneMesh.new()
-	bp.size = Vector2(3.6, 190)
+	bp.size = Vector2(3.6, 340)
 	bp.material = mat_tex("ballast", Color(0.8,0.78,0.78), 0.7, 40.0)
 	ballast.mesh = bp
 	ballast.position = Vector3(-6.2, 0.045, -12)
@@ -523,9 +557,9 @@ func _build_temple(at: Vector3) -> void:
 
 func _build_forest() -> void:
 	# 右侧山脚丛林
-	for i in range(240):
+	for i in range(420):
 		var x := rng.randf_range(17, 88)
-		var z := rng.randf_range(-88, 70)
+		var z := rng.randf_range(-150, 130)
 		var y := maxf(0.0, (x - 34.0) * 0.16) * rng.randf_range(0.4, 1.0)
 		_pine(Vector3(x, y, z), rng.randf_range(1.0, 2.3))
 	# 路边与海边零星松树
@@ -629,9 +663,13 @@ uniform vec4 deep : source_color = vec4(0.16, 0.15, 0.20, 0.62);
 uniform vec4 sky_reflect : source_color = vec4(0.82, 0.44, 0.36, 1.0);
 uniform float time_scale = 1.0;
 void fragment() {
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
-	float ripple = sin(UV.x * 90.0 + TIME * 1.6 * time_scale) * sin(UV.y * 80.0 - TIME * 1.3 * time_scale);
-	vec3 col = mix(deep.rgb, sky_reflect.rgb, clamp(0.12 + fres * 0.80 + ripple * 0.05, 0.0, 1.0));
+	vec2 pp = UV * 24.0;
+	float w1 = sin(pp.x * 2.1 + TIME * 1.5 * time_scale) * cos(pp.y * 1.7 - TIME * 1.2 * time_scale);
+	float w2 = sin((pp.x + pp.y) * 3.4 - TIME * 2.1 * time_scale);
+	NORMAL_MAP = normalize(vec3(w1 * 0.15 + w2 * 0.06, w2 * 0.12 - w1 * 0.05, 1.0));
+	NORMAL_MAP_DEPTH = 0.6;
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+	vec3 col = mix(deep.rgb, sky_reflect.rgb, clamp(0.10 + fres * 0.82, 0.0, 1.0));
 	ALBEDO = col;
 	ALPHA = deep.a;
 	ROUGHNESS = 0.05;
@@ -704,6 +742,7 @@ func _build_drips() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.albedo_texture = soft_dot()
 	q.material = m
 	p.draw_pass_1 = q
 	p.position = Vector3(0, 3.5, -10)
@@ -920,6 +959,7 @@ func _build_details() -> void:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.albedo_texture = soft_dot()
 		q.material = m
 		p.draw_pass_1 = q
 		p.position = at
