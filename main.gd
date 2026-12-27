@@ -776,7 +776,7 @@ func _build_drips() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m.albedo_texture = soft_dot()
+	m.albedo_texture = soft_dot()
 	q.material = m
 	p.draw_pass_1 = q
 	p.position = Vector3(0, 3.5, -10)
@@ -993,7 +993,7 @@ func _build_details() -> void:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m.albedo_texture = soft_dot()
+	m.albedo_texture = soft_dot()
 		q.material = m
 		p.draw_pass_1 = q
 		p.position = at
