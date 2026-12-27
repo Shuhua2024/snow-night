@@ -289,6 +289,19 @@ func _house(at: Vector3, w: float, h: float, d: float, wall_c: Color, flip: floa
 			else:
 				box(t, Vector3(x, 1.55 + f * 2.65, d/2 + 0.04), Vector3(rng.randf_range(0.95, 1.35), rng.randf_range(1.2, 1.6), 0.07), Color(1.0, rng.randf_range(0.66, 0.78), 0.38), rng.randf_range(1.2, 2.0))
 				box(t, Vector3(x, 1.55 + f * 2.65, d/2 + 0.09), Vector3(0.07, 1.4, 0.03), Color(0.16, 0.12, 0.10))
+	box_tex(t, Vector3(0, 0.28, 0), Vector3(w + 0.35, 0.56, d + 0.35), "concrete", Color(0.8, 0.78, 0.78), 0.7, 3.0)
+	for px in [-w/2 + 0.35, w/2 - 0.35]:
+		var pillar := MeshInstance3D.new()
+		var pc := CylinderMesh.new()
+		pc.top_radius = 0.09
+		pc.bottom_radius = 0.11
+		pc.height = 2.6
+		pc.material = mat_tex("wood", Color(1, 1, 1), 0.7, 1.2)
+		pillar.mesh = pc
+		pillar.position = Vector3(px, 1.3, d/2 + 1.05)
+		t.add_child(pillar)
+	box_tex(t, Vector3(0, 2.72, d/2 + 0.55), Vector3(w + 0.4, 0.12, 1.35), "roof", Color(1.6, 1.5, 1.6), 0.45, 3.0)
+	box_tex(t, Vector3(0, h - 0.06, d/2 + 0.18), Vector3(w + 0.5, 0.14, 0.16), "metal", Color(0.7, 0.7, 0.74), 0.4, 2.0)
 	# 门 + 暖帘/招牌小灯
 	var door_x := rng.randf_range(-w/3, w/3)
 	box(t, Vector3(door_x, 1.2, d/2 + 0.05), Vector3(1.15, 2.4, 0.09), Color(0.19, 0.12, 0.08))
@@ -523,7 +536,27 @@ func _build_railway() -> void:
 			box(car, Vector3(1.37, 2.35, -5.0 + wi * 2.0), Vector3(0.05, 0.95, 1.45), Color(1.0, 0.78, 0.46), 1.9)
 			box(car, Vector3(-1.37, 2.35, -5.0 + wi * 2.0), Vector3(0.05, 0.95, 1.45), Color(1.0, 0.78, 0.46), 1.9)
 		for wz in [-4.6, 4.6]:
-			box(car, Vector3(0, 0.38, wz), Vector3(2.1, 0.75, 2.6), Color(0.10, 0.10, 0.12))
+			box_tex(car, Vector3(0, 0.38, wz), Vector3(2.1, 0.75, 2.6), "metal", Color(0.32, 0.32, 0.36), 0.55, 2.0)
+			for wx in [-0.78, 0.78]:
+				for wz2 in [-0.85, 0.85]:
+					var wheel := MeshInstance3D.new()
+					var wc := CylinderMesh.new()
+					wc.top_radius = 0.42
+					wc.bottom_radius = 0.42
+					wc.height = 0.16
+					wc.material = mat_tex("metal", Color(0.45, 0.45, 0.5), 0.35, 1.0)
+					wheel.mesh = wc
+					wheel.position = Vector3(wx, 0.42, wz + wz2)
+					wheel.rotation_degrees.z = 90
+					car.add_child(wheel)
+		for dz in [-3.4, 3.4]:
+			box_tex(car, Vector3(1.38, 1.75, dz), Vector3(0.06, 2.15, 1.25), "metal", Color(0.85, 0.88, 0.92), 0.35, 1.0)
+			box_tex(car, Vector3(-1.38, 1.75, dz), Vector3(0.06, 2.15, 1.25), "metal", Color(0.85, 0.88, 0.92), 0.35, 1.0)
+		if c == 0:
+			for arm in [-1, 1]:
+				var a1 := box_tex(car, Vector3(0, 4.05, arm * 0.55), Vector3(0.07, 1.15, 0.07), "metal", Color(0.5, 0.5, 0.55), 0.4, 1.0)
+				a1.rotation_degrees.x = arm * 42
+			box_tex(car, Vector3(0, 4.62, 0), Vector3(1.7, 0.08, 0.34), "metal", Color(0.4, 0.4, 0.45), 0.4, 1.0)
 	var head := OmniLight3D.new()
 	head.position = Vector3(0, 1.6, -7.2)
 	head.light_color = Color(1.0, 0.86, 0.60)
@@ -643,7 +676,8 @@ func _build_lamps() -> void:
 		var z := 36.0 - i * 11.0
 		for side in [-1, 1]:
 			var at := Vector3(side * 5.4, 0, z)
-			box(self, at + Vector3(0, 1.7, 0), Vector3(0.18, 3.4, 0.18), Color(0.09, 0.09, 0.11), 0, 0.35)
+			box_tex(self, at + Vector3(0, 1.7, 0), Vector3(0.18, 3.4, 0.18), "metal", Color(0.35, 0.35, 0.4), 0.45, 1.5)
+			collide(self, at + Vector3(0, 1.7, 0), Vector3(0.3, 3.4, 0.3))
 			box(self, at + Vector3(-side * 0.55, 3.42, 0), Vector3(1.25, 0.14, 0.16), Color(0.09, 0.09, 0.11), 0, 0.35)
 			box(self, at + Vector3(-side * 1.05, 3.28, 0), Vector3(0.55, 0.22, 0.55), Color(1.0, 0.74, 0.40), 2.6)
 			var light := OmniLight3D.new()
@@ -996,7 +1030,30 @@ func _audio_player(name: String, path: String, vol: float, loop: bool) -> AudioS
 	audio_players[name] = p
 	return p
 
+func _music() -> void:
+	var b64 := ""
+	for i in range(60):
+		var path := "res://assets/audio_b64/music.%02d.txt" % i
+		if not FileAccess.file_exists(path):
+			break
+		b64 += FileAccess.open(path, FileAccess.READ).get_as_text()
+	var raw := Marshalls.base64_to_raw(b64.replace("\n", ""))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = 44100
+	stream.stereo = true
+	stream.data = raw.slice(44)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = int(stream.get_length() * 44100)
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.volume_db = -21.0
+	add_child(p)
+	p.play()
+
 func _build_audio() -> void:
+	_music()
 	_audio_player("ocean", "res://assets/audio_b64/ocean.txt", -13.0, true).play()
 	_audio_player("wind", "res://assets/audio_b64/wind.txt", -19.0, true).play()
 	_audio_player("crickets", "res://assets/audio_b64/crickets.txt", -26.0, true).play()
