@@ -43,7 +43,9 @@ func tex(name: String) -> ImageTexture:
 			break
 		b64 += FileAccess.open(path, FileAccess.READ).get_as_text()
 	var img := Image.new()
-	img.load_jpg_from_buffer(Marshalls.base64_to_raw(b64.replace("\n", "")))
+	var raw := Marshalls.base64_to_raw(b64.replace("\n", ""))
+	if img.load_jpg_from_buffer(raw) != OK:
+		img.load_png_from_buffer(raw)
 	img.generate_mipmaps()
 	var t := ImageTexture.create_from_image(img)
 	tex_cache[name] = t
@@ -68,6 +70,16 @@ func box_tex(parent: Node3D, pos: Vector3, size: Vector3, name: String, tint: Co
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
+
+func collide(parent: Node3D, pos: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	shape.shape = bs
+	body.add_child(shape)
+	body.position = pos
+	parent.add_child(body)
 
 func box(parent: Node3D, pos: Vector3, size: Vector3, c: Color, emission := 0.0, rough := 0.9) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -150,21 +162,23 @@ func _build_world() -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(WORLD * 2, WORLD * 2)
-	plane.material = mat_tex("grass", Color(0.55, 0.62, 0.55), 0.6, 60.0)
+	plane.material = mat_tex("grass", Color(0.58, 0.65, 0.58), 0.75, 70.0)
 	ground.mesh = plane
 	ground.position = Vector3(28, -0.02, 0)
 	add_child(ground)
 	var beach := MeshInstance3D.new()
 	var bp := PlaneMesh.new()
 	bp.size = Vector2(26, WORLD * 2)
-	bp.material = mat_tex("sand", Color(0.72, 0.62, 0.60), 0.38, 26.0, 0.12)
+	bp.material = mat_tex("sand", Color(0.74, 0.64, 0.62), 0.55, 1.0, 0.05)
+	(bp.material as StandardMaterial3D).uv1_scale = Vector3(10.0, 70.0, 1.0)
 	beach.mesh = bp
 	beach.position = Vector3(-17, 0.0, 0)
 	add_child(beach)
 	var road := MeshInstance3D.new()
 	var rp := PlaneMesh.new()
 	rp.size = Vector2(7.5, 150)
-	rp.material = mat_tex("asphalt", Color(0.62, 0.60, 0.66), 0.24, 30.0, 0.30)
+	rp.material = mat_tex("asphalt", Color(0.66, 0.64, 0.70), 0.52, 1.0, 0.06)
+	(rp.material as StandardMaterial3D).uv1_scale = Vector3(3.0, 60.0, 1.0)
 	road.mesh = rp
 	road.position = Vector3(0, 0.03, -8)
 	add_child(road)
@@ -239,7 +253,8 @@ func _house(at: Vector3, w: float, h: float, d: float, wall_c: Color, flip: floa
 	t.position = at
 	t.rotation.y = flip + rng.randf_range(-0.035, 0.035)
 	add_child(t)
-	box_tex(t, Vector3(0, h / 2, 0), Vector3(w, h, d), "plaster", wall_c * 1.9, 0.6, 2.2)
+	box_tex(t, Vector3(0, h / 2, 0), Vector3(w, h, d), "plaster", wall_c * 1.9, 0.65, 2.2)
+	collide(t, Vector3(0, h / 2, 0), Vector3(w, h, d))
 	# 一楼店面/玄关凸出（随机）
 	if rng.randf() < 0.55:
 		box(t, Vector3(rng.randf_range(-w/4, w/4), 1.35, d/2 + 0.55), Vector3(w * rng.randf_range(0.45, 0.7), 2.7, 1.1), wall_c.darkened(0.12), 0, 0.5)
@@ -331,7 +346,8 @@ func _build_vending() -> void:
 	# 路边自动售货机，雨后亮着
 	for at in [Vector3(6.8, 0, 18), Vector3(6.8, 0, -8), Vector3(6.8, 0, -30)]:
 		var flip := 1.0 if at.x < 0 else -1.0
-		box(self, at + Vector3(0, 1.0, 0), Vector3(0.75, 2.0, 1.15), Color(0.72, 0.16, 0.14), 0, 0.35)
+		box_tex(self, at + Vector3(0, 1.0, 0), Vector3(0.75, 2.0, 1.15), "metal", Color(1.5, 0.42, 0.38), 0.4, 1.2)
+		collide(self, at + Vector3(0, 1.0, 0), Vector3(0.85, 2.0, 1.25))
 		box(self, at + Vector3(flip * 0.4, 1.25, 0), Vector3(0.06, 1.25, 0.85), Color(0.85, 0.93, 1.0), 2.4)
 		var l := OmniLight3D.new()
 		l.position = at + Vector3(flip * 1.1, 1.3, 0)
@@ -350,20 +366,31 @@ func _build_sea() -> void:
 	shader.code = """
 shader_type spatial;
 render_mode specular_schlick_ggx;
-uniform vec4 deep : source_color = vec4(0.04, 0.11, 0.24, 1.0);
-uniform vec4 sunset : source_color = vec4(1.0, 0.52, 0.32, 1.0);
+uniform vec4 deep : source_color = vec4(0.03, 0.10, 0.22, 1.0);
+uniform vec4 shallow : source_color = vec4(0.10, 0.34, 0.42, 1.0);
+uniform vec4 sunset : source_color = vec4(1.0, 0.50, 0.30, 1.0);
+float wave(vec2 p, vec2 dir, float freq, float speed) {
+	return sin(dot(p, dir) * freq + TIME * speed);
+}
 void vertex() {
-	VERTEX.y += sin(VERTEX.x * 0.22 + TIME * 0.9) * 0.14 + cos(VERTEX.z * 0.16 + TIME * 0.7) * 0.12;
+	VERTEX.y += sin(VERTEX.x * 0.20 + TIME * 0.85) * 0.13 + cos(VERTEX.z * 0.15 + TIME * 0.65) * 0.11;
 }
 void fragment() {
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	float sparkle = sin(UV.x * 420.0 + TIME * 2.2) * sin(UV.y * 380.0 - TIME * 1.7);
-	vec3 col = mix(deep.rgb, sunset.rgb, clamp(fres * 1.15 + sparkle * 0.06, 0.0, 1.0));
+	vec2 p = UV * vec2(90.0, 190.0);
+	float w1 = wave(p, vec2(0.8, 0.6), 1.15, 1.25);
+	float w2 = wave(p, vec2(-0.5, 0.9), 2.3, 1.8);
+	float w3 = wave(p, vec2(0.2, -1.0), 4.6, 2.6);
+	NORMAL_MAP = normalize(vec3(w1 * 0.22 + w3 * 0.08, w2 * 0.20 - w3 * 0.06, 1.0));
+	NORMAL_MAP_DEPTH = 0.85;
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+	float shore = smoothstep(0.62, 1.0, UV.x);
+	vec3 base = mix(deep.rgb, shallow.rgb, shore * 0.75);
+	vec3 col = mix(base, sunset.rgb, clamp(fres * 1.05, 0.0, 1.0));
 	ALBEDO = col;
-	ROUGHNESS = 0.06;
-	METALLIC = 0.75;
+	ROUGHNESS = 0.045;
+	METALLIC = 0.88;
 	SPECULAR = 1.0;
-	EMISSION = sunset.rgb * fres * 0.12;
+	EMISSION = sunset.rgb * fres * 0.10;
 }
 """
 	var sm := ShaderMaterial.new()
@@ -454,9 +481,10 @@ func _build_railway() -> void:
 		var car := Node3D.new()
 		car.position.z = c * 13.5
 		train.add_child(car)
-		box(car, Vector3(0, 1.85, 0), Vector3(2.7, 2.9, 12.6), Color(0.82, 0.84, 0.86), 0, 0.3)
+		box_tex(car, Vector3(0, 1.85, 0), Vector3(2.7, 2.9, 12.6), "train", Color(1, 1, 1), 0.32, 1.0)
+		collide(car, Vector3(0, 1.85, 0), Vector3(2.8, 3.2, 12.8))
 		box(car, Vector3(0, 1.05, 0), Vector3(2.74, 0.65, 12.65), Color(0.16, 0.42, 0.62), 0, 0.35)
-		box(car, Vector3(0, 3.42, 0), Vector3(2.45, 0.28, 12.2), Color(0.45, 0.46, 0.50), 0, 0.4)
+		box_tex(car, Vector3(0, 3.42, 0), Vector3(2.45, 0.28, 12.2), "metal", Color(0.75, 0.76, 0.80), 0.45, 3.0)
 		for wi in range(6):
 			box(car, Vector3(1.37, 2.35, -5.0 + wi * 2.0), Vector3(0.05, 0.95, 1.45), Color(1.0, 0.78, 0.46), 1.9)
 			box(car, Vector3(-1.37, 2.35, -5.0 + wi * 2.0), Vector3(0.05, 0.95, 1.45), Color(1.0, 0.78, 0.46), 1.9)
@@ -515,23 +543,66 @@ func _pine(at: Vector3, s: float) -> void:
 	add_child(t)
 	var trunk := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.16
-	cyl.bottom_radius = 0.26
-	cyl.height = 1.7
-	cyl.material = mat(Color(0.14, 0.10, 0.08), 0, 0.45)
+	cyl.top_radius = 0.13
+	cyl.bottom_radius = 0.28
+	cyl.height = 2.6
+	cyl.material = mat_tex("bark", Color(0.95, 0.9, 0.85), 0.85, 2.0)
 	trunk.mesh = cyl
-	trunk.position.y = 0.85
+	trunk.position.y = 1.3
+	trunk.rotation_degrees.z = rng.randf_range(-4, 4)
 	t.add_child(trunk)
-	for i in range(3):
-		var cone := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.02
-		cm.bottom_radius = 2.0 - i * 0.48
-		cm.height = 2.8
-		cm.material = mat(Color(0.05, 0.13, 0.11), 0, 0.5)
-		cone.mesh = cm
-		cone.position.y = 2.6 + i * 1.6
-		t.add_child(cone)
+	if at.x < 16.0:
+		# 近景树：分枝 + 树叶卡片，节支分明
+		collide(t, Vector3(0, 1.3, 0), Vector3(0.55, 2.6, 0.55))
+		for b in range(7):
+			var ang := rng.randf_range(0, TAU)
+			var by := 2.1 + b * 0.55
+			var branch := MeshInstance3D.new()
+			var bc := CylinderMesh.new()
+			bc.top_radius = 0.035
+			bc.bottom_radius = 0.09
+			bc.height = rng.randf_range(1.5, 2.3)
+			bc.material = mat_tex("bark", Color(0.9, 0.85, 0.8), 0.85, 1.5)
+			branch.mesh = bc
+			branch.position = Vector3(cos(ang) * 0.75, by + 0.35, sin(ang) * 0.75)
+			branch.rotation_degrees = Vector3(sin(ang) * 58, 0, -cos(ang) * 58)
+			t.add_child(branch)
+			for k in range(2):
+				var leaf := MeshInstance3D.new()
+				var q := QuadMesh.new()
+				var qs := rng.randf_range(1.9, 2.8)
+				q.size = Vector2(qs, qs * 0.8)
+				var lm := mat_tex("leaves", Color(0.55, 0.72, 0.58), 0.9, 1.0)
+				lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				lm.alpha_scissor_threshold = 0.42
+				lm.cull_mode = BaseMaterial3D.CULL_DISABLED
+				q.material = lm
+				leaf.mesh = q
+				leaf.position = Vector3(cos(ang) * rng.randf_range(1.0, 1.7), by + rng.randf_range(0.5, 1.0), sin(ang) * rng.randf_range(1.0, 1.7))
+				leaf.rotation_degrees = Vector3(rng.randf_range(-24, 24), rng.randf_range(0, 180), rng.randf_range(-16, 16))
+				t.add_child(leaf)
+		var top_leaf := MeshInstance3D.new()
+		var tq := QuadMesh.new()
+		tq.size = Vector2(2.4, 2.0)
+		var tm := mat_tex("leaves", Color(0.55, 0.72, 0.58), 0.9, 1.0)
+		tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		tm.alpha_scissor_threshold = 0.42
+		tm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		tq.material = tm
+		top_leaf.mesh = tq
+		top_leaf.position.y = 6.1
+		t.add_child(top_leaf)
+	else:
+		for i in range(3):
+			var cone := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.02
+			cm.bottom_radius = 2.0 - i * 0.48
+			cm.height = 2.8
+			cm.material = mat_tex("leaves", Color(0.42, 0.62, 0.48), 0.9, 3.0)
+			cone.mesh = cm
+			cone.position.y = 2.9 + i * 1.6
+			t.add_child(cone)
 
 func _build_lamps() -> void:
 	for i in range(9):
@@ -554,7 +625,7 @@ func _build_puddles() -> void:
 	shader.code = """
 shader_type spatial;
 render_mode blend_mix, depth_prepass_alpha, specular_schlick_ggx;
-uniform vec4 deep : source_color = vec4(0.10, 0.09, 0.14, 0.88);
+uniform vec4 deep : source_color = vec4(0.16, 0.15, 0.20, 0.62);
 uniform vec4 sky_reflect : source_color = vec4(0.82, 0.44, 0.36, 1.0);
 uniform float time_scale = 1.0;
 void fragment() {
@@ -655,14 +726,15 @@ func _build_station() -> void:
 	var t := Node3D.new()
 	t.position = Vector3(-3.4, 0, 6)
 	add_child(t)
-	box_tex(t, Vector3(0, 0.28, 0), Vector3(2.6, 0.56, 20), "concrete", Color(0.85, 0.82, 0.82), 0.5, 6.0)
+	box_tex(t, Vector3(0, 0.28, 0), Vector3(2.6, 0.56, 20), "concrete", Color(0.88, 0.85, 0.85), 0.62, 6.0)
+	collide(t, Vector3(0, 0.28, 0), Vector3(2.6, 0.56, 20))
 	box(t, Vector3(1.18, 0.58, 0), Vector3(0.28, 0.04, 20), Color(0.92, 0.78, 0.30), 0.15, 0.5)
 	for z in [-7.0, 0.0, 7.0]:
 		box(t, Vector3(-0.9, 1.9, z), Vector3(0.16, 2.8, 0.16), Color(0.30, 0.34, 0.36))
 	var roof := box(t, Vector3(-0.2, 3.45, 0), Vector3(3.0, 0.16, 15), Color(0.16, 0.22, 0.28), 0, 0.3)
 	roof.rotation_degrees.z = 6
 	for z in [-4.5, 2.5]:
-		box(t, Vector3(-0.55, 0.95, z), Vector3(0.55, 0.1, 2.6), Color(0.42, 0.28, 0.16))
+		box_tex(t, Vector3(-0.55, 0.95, z), Vector3(0.55, 0.1, 2.6), "wood", Color(1, 1, 1), 0.7, 1.5)
 		box(t, Vector3(-0.85, 1.3, z), Vector3(0.09, 0.7, 2.6), Color(0.42, 0.28, 0.16))
 	box(t, Vector3(-1.05, 1.75, -1.2), Vector3(0.08, 1.5, 1.1), Color(0.92, 0.90, 0.84), 0.35)
 	box(t, Vector3(0.55, 2.75, 8.6), Vector3(0.12, 1.35, 3.4), Color(0.13, 0.29, 0.45), 0.35)
