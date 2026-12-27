@@ -58,6 +58,12 @@ func mat_tex(name: String, tint: Color, rough := 0.85, uv_scale := 1.0, metal :=
 	m.roughness = rough
 	m.metallic = metal
 	m.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
+	if FileAccess.file_exists("res://assets/tex_b64/%s_n.00.txt" % name):
+		m.normal_enabled = true
+		m.normal_texture = tex(name + "_n")
+		m.normal_scale = 0.85
+	if FileAccess.file_exists("res://assets/tex_b64/%s_r.00.txt" % name):
+		m.roughness_texture = tex(name + "_r")
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 
@@ -114,15 +120,9 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	var sky := Sky.new()
-	var s := ProceduralSkyMaterial.new()
-	s.sky_top_color = Color(0.24, 0.26, 0.46)
-	s.sky_horizon_color = Color(1.0, 0.52, 0.34)
-	s.sky_curve = 0.055
-	s.sky_energy_multiplier = 1.25
-	s.ground_bottom_color = Color(0.16, 0.13, 0.20)
-	s.ground_horizon_color = Color(0.95, 0.50, 0.38)
-	s.sun_angle_max = 14.0
-	s.sun_curve = 0.035
+	var s := PanoramaSkyMaterial.new()
+	s.panorama = tex("sky")
+	s.energy_multiplier = 1.15
 	sky.sky_material = s
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
@@ -597,7 +597,7 @@ func _build_forest() -> void:
 		_pine(Vector3(x, y, z), rng.randf_range(1.0, 2.3))
 	# 路边与海边零星松树
 	for i in range(36):
-		var x := rng.randf_range(-9.5, -6.0) if i % 2 == 0 else rng.randf_range(6.5, 11.0)
+		var x := rng.randf_range(-12.5, -9.8) if i % 2 == 0 else rng.randf_range(6.5, 11.0)
 		_pine(Vector3(x, 0, rng.randf_range(-70, 55)), rng.randf_range(0.8, 1.5))
 	# 远山轮廓上的树影
 	for i in range(60):
@@ -1033,7 +1033,7 @@ func _audio_player(name: String, path: String, vol: float, loop: bool) -> AudioS
 func _music() -> void:
 	var b64 := ""
 	for i in range(60):
-		var path := "res://assets/audio_b64/music.%02d.txt" % i
+		var path := "res://assets/audio_b64/%s.%02d.txt" % [("music2" if randf() < 0.5 else "music"), i]
 		if not FileAccess.file_exists(path):
 			break
 		b64 += FileAccess.open(path, FileAccess.READ).get_as_text()
